@@ -19,6 +19,8 @@ Il y a **trois façons** de s'en servir, au choix :
 
 Les trois utilisent exactement la même logique de classement.
 
+> 🎬 **Bonus DaVinci Resolve** : le dossier [`davinci/`](davinci/README.md) contient des scripts qui automatisent les tâches ingrates de tes projets vidéo (rangement des rushes, renommage, nettoyage, rendus en lot).
+
 ---
 
 ## 1. Installation
