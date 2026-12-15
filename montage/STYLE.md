@@ -30,7 +30,7 @@ Références : Le Raptor (mécanique), VK Studio et Valeknoraje (graphisme).
 ## B-roll / cartes
 - Sur chaque idée forte (chiffre, promesse, punchline) : carte graphique beige ou noire à points, chiffres et mots en rouge et noir.
 - Style Le Raptor : B-roll en carte flottante (coins arrondis, liseré blanc, ombre, légère rotation), sur le haut de l'image.
-- B-roll vidéo : Pexels (clé API nécessaire).
+- B-roll vidéo : Pexels, via l'index public `broll_index.py` (sans clé). Licence Pexels : usage libre, sans attribution obligatoire.
 - Whoosh à chaque entrée de carte.
 
 ## Déclinaisons
