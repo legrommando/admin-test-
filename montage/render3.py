@@ -303,19 +303,20 @@ def build(P, name, spec):
             run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a:.3f}", "-i", P.SOURCES[n], "-t", f"{d:.3f}", "-vf", vf, "-af", af,
                  "-ar", "48000", "-ac", "2", "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-c:a", "pcm_s16le", p])
         # mots (fusion des apostrophes)
-        ws_ = []
-        for ws, we, w in src_words(n):
-            w = w.strip()
-            if not (a <= (ws + we) / 2 <= b): continue
-            if ws_ and (w.startswith("'") or w.startswith("-")) and ws_[-1][2][-1:] not in ",.?!":
-                ws_[-1][1] = min(we, b); ws_[-1][2] += w
-            else:
-                ws_.append([max(ws, a), min(we, b), w])
+        # un mot appartient au segment où il COMMENCE (tokens fusionnés d'abord : c + 'est -> c'est)
+        ws_ = [[max(ws, a), min(we, b), w] for ws, we, w in merge_tokens(src_words(n)) if a - 0.08 <= ws < b - 0.04]
         for ws, we, w in ws_:
             w = FIX.get(w, w)
             if w: allw.append([t0 + (ws - a) / SPEED, t0 + (we - a) / SPEED, w, i, gi])
         t0 += nd
     T = t0
+    # corrections en contexte (séquences de mots) définies dans le projet
+    for pat, rep in getattr(P, "FIX_SEQ", []):
+        L = len(pat)
+        for i in range(len(allw) - L + 1):
+            if all(norm(allw[i + j][2]) == pat[j] for j in range(L)):
+                for j in range(L): allw[i + j][2] = rep[j]
+    allw = [x for x in allw if x[2]]
     open(f"{out}/list.txt", "w").write("".join(f"file '{p}'\n" for p in parts))
     # 1b. recalage des mots sur l'audio réellement monté (re-transcription + attaques)
     seg_bounds = []; acc = 0.0

@@ -4,14 +4,27 @@ UP = "/root/.claude/uploads/9d34f70b-bdcc-533d-87f1-9390e5c0918b"
 SP = "/tmp/claude-0/s/077611155985/scratchpad"
 SOURCES = {n: glob.glob(f"{UP}/*IMG_454{n}.mp4")[0] for n in range(1, 10)}
 AUDIO_DIR = f"{SP}/audio"          # wav 16 kHz mono par rush (transcribe.py)
-TRANSCRIPT = f"{SP}/tr.json"       # mots horodatés Whisper
+TRANSCRIPT = f"{SP}/tr_medium.json"  # mots horodatés Whisper medium
 WORK = f"{SP}/v3"
 OUT = "/home/user/admin-test-/exports/v3"
 BROLL = f"{SP}/broll_sel"          # photos libres retenues
 SPEED = 1.12                       # voix accélérée, hauteur conservée
 
 FIX = {"gague,": "gag,", "prétation": "des prestations", "prétations": "prestations", "vite": "huit", "boubleur": "boomer", "ch'tard": "boutons", "bouton": "boutons",
-       "réseau.": "réseaux.", "aller": "allez", "Gourmand,": "", "remis": "Rémi", "Evidemment": "Évidemment"}
+       "réseau.": "réseaux.", "aller": "allez", "Gourmand,": "", "remis": "Rémi", "J'ai": "J'ai", "oublié": "oublie", "zgeig,": "gag,", "Evidemment": "Évidemment"}
+# corrections en contexte : (mots normalisés) -> (texte affiché), même longueur ; "" supprime le mot
+FIX_SEQ = [
+    (("sur", "réseau"), ("sur", "les réseaux")),
+    (("toutes", "elles"), ("toutes", "celles")),
+    (("ce", "que", "je", "estce", "que", "je"), ("ce", "que", "je", "fais", "et ce que", "je")),
+    (("profiter", "des", "services"), ("profiter", "de", "mes services")),
+    (("faudra", "le", "choisir"), ("faudra", "me", "choisir.")),
+    (("nombreux", "de"), ("nombre", "de")),
+    (("putains", "de"), ("putain", "de")),
+    (("trèfle", "de", "blagues"), ("trêve", "de", "blague")),
+    (("schtars",), ("boutons",)),
+    (("parce", "que", "au", "delà"), ("parce", "qu'au-delà", "", "")),
+]
 KEY = set("boomer caméra 27 10 scroller léo monteur octobre l'eau couilles n'importe filmer 7 sept jours original plateforme "
           "entretien vidéaste stories influenceuse prestation vendre merde test première réflexion oser poster 8 2 boutons "
           "cassée mot fois smartphone audience possible services choisir".split())
@@ -40,7 +53,7 @@ R_INTRO = ([(5, 6.55, 11.2)]                                                # ho
 R_BETISIER = [(1, 0.85, 7.3), (1, 11.8, 15.6),                              # test micro, « ma première fois »
               (6, 4.45, 10.6, "raw"),                                       # les boutons
               (2, 16.25, 22.4),                                             # le mot introuvable
-              (3, 50.6, 55.5),                                              # « je m'en suis huit… c'est 7 »
+              (3, 50.66, 55.5),                                              # « je m'en suis huit… c'est 7 »
               (4, 70.6, 74.7),                                              # « j'allais montrer 8 »
               (6, 16.4, 21.6, "raw")] + CHUTE
 R_POURQUOI = [(5, 16.5, 23.65, "raw")] + POURQUOI + [(4, 86.2, 93.95)] + PRESTA
@@ -52,8 +65,8 @@ LONG = (
     + POURQUOI + [(4, 78.0, 93.95)]                                                       # pourquoi + oser
     + SEPT_JOURS
     + [(9, 1.0, 22.2)] + PRESTA                                                           # pas que des stories, me choisir
-    + [(4, 96.3, 100.8)]                                                                  # « on se retrouve »
-    + [(3, 50.6, 55.5), (4, 70.6, 74.7), (2, 16.25, 22.4)] + CHUTE                        # bêtisier final
+    + [(4, 96.42, 100.8)]                                                                  # « on se retrouve »
+    + [(3, 50.66, 55.5), (4, 70.6, 74.7), (2, 16.25, 22.4)] + CHUTE                        # bêtisier final
 )
 
 BR_COMMON = [
