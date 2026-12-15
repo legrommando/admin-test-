@@ -14,6 +14,7 @@ FD = "/usr/share/fonts/opentype/inter/"
 INTER = {"xb": FD + "Inter-ExtraBold.otf", "it": FD + "Inter-SemiBoldItalic.otf"}
 EMOJI_FONT = "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"
 FPS = 30
+LEAD = 0.05  # le sous-titre apparaît 50 ms avant le mot (perçu comme synchro)
 RED = (226, 35, 35); BLACK = (15, 15, 15); WHITE = (245, 245, 245); GREY = (120, 115, 110)
 # Chaîne voix : coupe la boue (150/320 Hz), présence (2,8 kHz), air (>6,5 kHz), excitateur, de-esser, double compression, limiteur
 VOICE = ("highpass=f=90,lowpass=f=16000,equalizer=f=320:t=q:w=1.0:g=-4,equalizer=f=150:t=q:w=1.0:g=-4,"
@@ -171,6 +172,76 @@ def ts(t):
     t = max(0, t); return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
 
 
+# ---------------------------------------------------------------- synchro sous-titres / B-roll
+_MODEL = None
+
+
+def merge_tokens(words):
+    out = []
+    for ws, we, w in words:
+        w = w.strip()
+        if not w: continue
+        if out and (w.startswith("'") or w.startswith("-")) and out[-1][2][-1:] not in ",.?!":
+            out[-1][1] = we; out[-1][2] += w
+        else:
+            out.append([ws, we, w])
+    return out
+
+
+def asr_words(wav, cache):
+    if os.path.exists(cache): return json.load(open(cache))
+    global _MODEL
+    if _MODEL is None:
+        os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+        from faster_whisper import WhisperModel
+        _MODEL = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=4)
+    x = np.frombuffer(open(wav, "rb").read()[44:], dtype=np.int16).astype(np.float32) / 32768
+    segs, _ = _MODEL.transcribe(x, language="fr", word_timestamps=True, condition_on_previous_text=False)
+    W = merge_tokens([(w.start, w.end, w.word) for sg in segs for w in sg.words])
+    json.dump(W, open(cache, "w")); return W
+
+
+def realign(allw, wav, out, seg_bounds):
+    """Les mots prévus (texte des rushs) prennent les horodatages de l'audio final ; ceux non retrouvés sont
+    interpolés ; puis chaque début est recalé sur l'attaque réelle du son."""
+    import difflib
+    new = asr_words(wav, f"{out}/asr_final.json")
+    A = [norm(x[2]) for x in allw]; Bn = [norm(x[2]) for x in new]
+    sm = difflib.SequenceMatcher(None, A, Bn, autojunk=False)
+    m = {}
+    for blk in sm.get_matching_blocks():
+        for k in range(blk.size): m[blk.a + k] = blk.b + k
+    matched = sorted(m)
+    print(f"   synchro : {len(matched)}/{len(allw)} mots retrouvés dans l'audio final", flush=True)
+    res = []
+    for i, (s, e, w, seg) in enumerate(allw):
+        if i in m:
+            s2, e2 = new[m[i]][0], new[m[i]][1]
+        else:
+            prv = [j for j in matched if j < i][-1:]; nxt = [j for j in matched if j > i][:1]
+            offs = [new[m[j]][0] - allw[j][0] for j in prv + nxt]
+            o = sum(offs) / len(offs) if offs else 0.0
+            s2, e2 = s + o, e + o
+        lo, hi = seg_bounds[seg]
+        s2 = min(max(s2, lo), hi - 0.05); e2 = min(max(e2, s2 + 0.05), hi)
+        res.append([s2, e2, w, seg])
+    # attaques réelles (énergie, pas de 10 ms)
+    x = np.frombuffer(open(wav, "rb").read()[44:], dtype=np.int16).astype(np.float32) / 32768
+    k = len(x) // 160
+    db = 20 * np.log10(np.sqrt((x[:k * 160].reshape(k, 160) ** 2).mean(1) + 1e-12))
+    thr = np.percentile(db, 20) + 10
+    prev_end = 0.0
+    for r in res:
+        i0 = max(1, int((r[0] - 0.15) * 100)); i1 = min(k - 1, int((r[0] + 0.10) * 100))
+        for i in range(i0, i1):
+            if db[i] >= thr and (db[max(0, i - 3):i] < thr).all() and i / 100 >= prev_end - 0.02:
+                r[0] = i / 100; break
+        prev_end = r[1]
+    for i in range(len(res) - 1):  # ordre strict
+        res[i + 1][0] = max(res[i + 1][0], res[i][0] + 0.04)
+    return res
+
+
 # ---------------------------------------------------------------- moteur
 def build(P, name, spec):
     fmt = spec.get("format", "9:16"); V = fmt == "9:16"
@@ -195,9 +266,11 @@ def build(P, name, spec):
         z = 1.0 if i % 2 == 0 else 1.12
         vf = (f"scale={int(1080 * z)}:{int(1920 * z)}:flags=lanczos,crop=1080:1920:(iw-1080)/2:(ih-1920)/2.6,"
               "eq=contrast=1.07:saturation=1.1:gamma=0.97,colortemperature=temperature=5800:mix=0.5,"
-              f"setpts=(PTS-STARTPTS)/{SPEED},fps={FPS},format=yuv420p")
-        nd = d / SPEED
-        af = f"atempo={SPEED},afade=t=in:d=0.015,afade=t=out:st={max(0, nd - 0.025):.3f}:d=0.025"
+              f"setpts=(PTS-STARTPTS)/{SPEED},fps={FPS},trim=duration=__ND__,setpts=PTS-STARTPTS,format=yuv420p")
+        nd = round(d / SPEED * FPS) / FPS          # durée exacte, multiple d'une image -> zéro dérive A/V
+        vf = vf.replace("__ND__", f"{nd:.6f}")
+        af = (f"atempo={SPEED},apad,atrim=duration={nd:.6f},asetpts=PTS-STARTPTS,"
+              f"afade=t=in:d=0.015,afade=t=out:st={max(0, nd - 0.025):.3f}:d=0.025")
         if not os.path.exists(p):
             run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a:.3f}", "-i", P.SOURCES[n], "-t", f"{d:.3f}", "-vf", vf, "-af", af,
                  "-ar", "48000", "-ac", "2", "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-c:a", "pcm_s16le", p])
@@ -216,6 +289,13 @@ def build(P, name, spec):
         t0 += nd
     T = t0
     open(f"{out}/list.txt", "w").write("".join(f"file '{p}'\n" for p in parts))
+    # 1b. recalage des mots sur l'audio réellement monté (re-transcription + attaques)
+    seg_bounds = []; acc = 0.0
+    for (n, a, b) in segs:
+        nd = round((b - a) / SPEED * FPS) / FPS; seg_bounds.append((acc, acc + nd)); acc += nd
+    vo = f"{out}/voice16k.wav"
+    run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{out}/list.txt", "-vn", "-ac", "1", "-ar", "16000", vo])
+    allw = realign(allw, vo, out, seg_bounds)
 
     def find(trig, nth):
         hits = [x for x in allw if norm(x[2]) == trig or (len(trig) > 3 and norm(x[2]).endswith(trig))]
@@ -310,7 +390,7 @@ def build(P, name, spec):
         keyi = [i for i in range(len(g)) if norm(g[i][2]) in KEY or norm(g[i][2]).split("'")[-1] in KEY]
         keyi = keyi[-1:]  # un seul mot clé par écran
         for j in range(len(g)):
-            s = g[j][0]; e = g[j + 1][0] if j + 1 < len(g) else end
+            s = g[j][0] - LEAD; e = (g[j + 1][0] - LEAD) if j + 1 < len(g) else end - LEAD
             if e - s < 0.04: continue
 
             def tok(i, glow=False):
