@@ -1,0 +1,373 @@
+"""Moteur de montage v3 — style Le Raptor (cartes flottantes, sous-titres Anton mot à mot, emojis, whoosh)
++ graphisme VK Studio / Valeknoraje (cartes plein écran rouge/noir/beige).
+
+Usage : python3 render3.py projet.py [nom_sortie ...]
+Le fichier projet définit SOURCES, AUDIO_DIR, TRANSCRIPT, WORK, OUT, OUTPUTS (voir projects/).
+"""
+import importlib.util, json, math, os, re, subprocess, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ANTON = f"{HERE}/Anton-Regular.ttf"
+FD = "/usr/share/fonts/opentype/inter/"
+INTER = {"xb": FD + "Inter-ExtraBold.otf", "it": FD + "Inter-SemiBoldItalic.otf"}
+EMOJI_FONT = "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"
+FPS = 30
+RED = (226, 35, 35); BLACK = (15, 15, 15); WHITE = (245, 245, 245); GREY = (120, 115, 110)
+# Chaîne voix : coupe la boue (150/320 Hz), présence (2,8 kHz), air (>6,5 kHz), excitateur, de-esser, double compression, limiteur
+VOICE = ("highpass=f=90,lowpass=f=16000,equalizer=f=320:t=q:w=1.0:g=-4,equalizer=f=150:t=q:w=1.0:g=-4,"
+         "equalizer=f=700:t=q:w=1.2:g=1.5,equalizer=f=2800:t=q:w=1.2:g=2,highshelf=f=6500:g=12,"
+         "aexciter=amount=2:drive=5:freq=4500:ceil=14000,deesser=i=0.5,"
+         "acompressor=threshold=-20dB:ratio=4:attack=1:release=50:knee=4,"
+         "acompressor=threshold=-32dB:ratio=3:attack=12:release=200:makeup=8,alimiter=limit=0.89:attack=2:release=40")
+STOP = set("le la les un une des de du d' à au aux et ou que qu' qui je j' me m' ma mes mon tu te ton ta tes il elle on nous vous ils "
+           "ce c' ça se s' sa son ses en y pour par sur dans avec pas ne n' plus est sont va vais être bah ben bon voilà donc "
+           "si l' mais comme aussi peu".split())
+
+
+def run(cmd):
+    subprocess.run(cmd, check=True)
+
+
+def norm(w):
+    return re.sub(r"[^\w']", "", w.lower())
+
+
+# ---------------------------------------------------------------- coupe calée sur les silences
+class Snapper:
+    def __init__(self, P):
+        self.P = P; self.env = {}
+
+    def silent_mask(self, n):
+        if n not in self.env:
+            x = np.frombuffer(open(f"{self.P.AUDIO_DIR}/{n}.wav", "rb").read()[44:], dtype=np.int16).astype(np.float32) / 32768
+            k = len(x) // 160
+            db = 20 * np.log10(np.sqrt((x[:k * 160].reshape(k, 160) ** 2).mean(1) + 1e-12))
+            self.env[n] = db < np.percentile(db, 15) + 8
+        return self.env[n]
+
+    def snap(self, n, a, b, words):
+        q = self.silent_mask(n); L = len(q)
+        sil = lambda i: q[max(0, i):min(L, i + 6)].all()
+        j = int(b * 100)
+        while j < min(L, int(b * 100) + 70) and not sil(j): j += 1
+        b2 = min(j / 100 + 0.06, L / 100)
+        j = int(a * 100)
+        while j > max(0, int(a * 100) - 40) and not sil(j - 6): j -= 1
+        a2 = max(0, j / 100 - 0.06)
+        W = [(ws, we) for ws, we, _ in words]
+        nxt = [ws for ws, we in W if ws >= b - 0.02]
+        if nxt: b2 = min(b2, nxt[0] - 0.03)
+        prv = [min(we, ws + 0.45) for ws, we in W if ws < a - 0.05]
+        if prv: a2 = max(a2, prv[-1] + 0.02)
+        return round(min(a2, a), 2), round(max(b2, b), 2)
+
+
+# ---------------------------------------------------------------- graphismes
+def dots_bg(W, H, dark):
+    bg = (17, 17, 17) if dark else (236, 231, 223); dot = (40, 40, 40) if dark else (214, 207, 196)
+    im = Image.new("RGB", (W, H), bg); d = ImageDraw.Draw(im)
+    for y in range(18, H, 36):
+        for x in range(18, W, 36):
+            d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=dot)
+    return im
+
+
+def type_card(W, H, dark, lines, center_y=None, scale=1.0):
+    im = dots_bg(W, H, dark); d = ImageDraw.Draw(im); fg = WHITE if dark else BLACK
+    items = []
+    for text, f, size, col in lines:
+        size = int(size * scale); c = {"red": RED, "fg": fg, "grey": GREY}[col]
+        font = ImageFont.truetype(INTER[f], size)
+        while d.textlength(text, font=font) > W * 0.88:
+            size -= 4; font = ImageFont.truetype(INTER[f], size)
+        items.append((text, font, c, d.textbbox((0, 0), text, font=font)))
+    gap = int(24 * scale)
+    total = sum(bb[3] - bb[1] for *_, bb in items) + gap * (len(items) - 1)
+    y = (center_y or H // 2) - total // 2
+    for text, font, c, bb in items:
+        d.text(((W - (bb[2] - bb[0])) / 2 - bb[0], y - bb[1]), text, font=font, fill=c); y += bb[3] - bb[1] + gap
+    return im
+
+
+def cover(img, W, H, zoom=1.0, fx=0.5, fy=0.45):
+    iw, ih = img.size; s = max(W / iw, H / ih) * zoom
+    nw, nh = int(iw * s + 1), int(ih * s + 1)
+    im = img.resize((nw, nh), Image.LANCZOS)
+    x = int((nw - W) * fx); y = int((nh - H) * fy)
+    return im.crop((x, y, x + W, y + H))
+
+
+def ease_out_back(t, s=1.7):
+    t = min(max(t, 0), 1) - 1
+    return t * t * ((s + 1) * t + s) + 1
+
+
+def float_card_mov(path, content, cw, ch, dur, angle, kenburns=True):
+    """Carte flottante animée (pop + léger zoom interne), RGBA -> .mov qtrle"""
+    fr = f"{path}_frames"; os.makedirs(fr, exist_ok=True)
+    pad = 90; CW, CH = cw + 2 * pad, ch + 2 * pad
+    mask = Image.new("L", (cw, ch), 0); ImageDraw.Draw(mask).rounded_rectangle([0, 0, cw - 1, ch - 1], 30, fill=255)
+    border = Image.new("RGBA", (cw + 12, ch + 12), (0, 0, 0, 0))
+    ImageDraw.Draw(border).rounded_rectangle([0, 0, cw + 11, ch + 11], 36, fill=(255, 255, 255, 235))
+    shadow = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle([pad - 6, pad + 14, pad + cw + 6, pad + ch + 26], 36, fill=(0, 0, 0, 150))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(22))
+    n = max(2, int(round(dur * FPS)))
+    for f in range(n):
+        t = f / FPS
+        z = 1.0 + (0.08 * f / n if kenburns else 0)
+        if isinstance(content, list): inner = cover(content[min(f, len(content) - 1)], cw, ch)
+        else: inner = cover(content, cw, ch, z) if kenburns else content
+        layer = shadow.copy()
+        layer.alpha_composite(border, (pad - 6, pad - 6))
+        cl = inner.convert("RGBA"); cl.putalpha(mask); layer.alpha_composite(cl, (pad, pad))
+        s = 0.55 + 0.45 * ease_out_back(t / 0.24)
+        a = angle * (1 + 0.6 * (1 - min(t / 0.24, 1)))
+        if f >= n - 4: s *= 1 - 0.06 * (f - n + 5)
+        lay = layer.resize((max(2, int(CW * s)), max(2, int(CH * s))), Image.BICUBIC).rotate(a, Image.BICUBIC, expand=True)
+        if f >= n - 3:
+            al = lay.getchannel("A").point(lambda v, k=(n - f) / 4: int(v * k)); lay.putalpha(al)
+        canvas = Image.new("RGBA", (int(CW * 1.25), int(CH * 1.25)), (0, 0, 0, 0))
+        canvas.alpha_composite(lay, ((canvas.width - lay.width) // 2, (canvas.height - lay.height) // 2))
+        canvas.save(f"{fr}/{f:04d}.png")
+    run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", f"{fr}/%04d.png", "-c:v", "qtrle", "-pix_fmt", "argb", f"{path}.mov"])
+    return f"{path}.mov", int(CW * 1.25), int(CH * 1.25)
+
+
+def emoji_mov(path, char, size, dur):
+    fr = f"{path}_frames"; os.makedirs(fr, exist_ok=True)
+    font = ImageFont.truetype(EMOJI_FONT, 109)
+    base = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
+    ImageDraw.Draw(base).text((80, 80), char, font=font, embedded_color=True, anchor="mm")
+    base = base.crop(base.getbbox()).resize((size, size), Image.LANCZOS)
+    n = int(dur * FPS); C = int(size * 1.4)
+    for f in range(n):
+        t = f / FPS
+        s = ease_out_back(t / 0.18, 2.5) if t < 0.18 else 1 + 0.04 * math.sin(t * 9)
+        if f >= n - 4: s *= (n - f) / 4
+        e = base.resize((max(2, int(size * s)), max(2, int(size * s))), Image.BICUBIC).rotate(8 * math.sin(t * 5), Image.BICUBIC, expand=True)
+        cv = Image.new("RGBA", (C, C), (0, 0, 0, 0)); cv.alpha_composite(e, ((C - e.width) // 2, (C - e.height) // 2))
+        cv.save(f"{fr}/{f:04d}.png")
+    run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", f"{fr}/%04d.png", "-c:v", "qtrle", "-pix_fmt", "argb", f"{path}.mov"])
+    return f"{path}.mov", C
+
+
+def make_sfx(work):
+    s = {}
+    for name, expr, d in [("whoosh", None, 0.4),
+                          ("pop", "0.7*sin(2*PI*(1300*t-4200*t*t))*exp(-t*38)", 0.14),
+                          ("boom", "0.9*sin(2*PI*(120*t-160*t*t))*exp(-t*5)+0.15*(random(0)-0.5)*exp(-t*20)", 0.7)]:
+        p = f"{work}/sfx_{name}.wav"; s[name] = p
+        if os.path.exists(p): continue
+        src = ("anoisesrc=d=0.4:color=pink:a=0.6,highpass=f=500,lowpass=f=7000,afade=t=in:d=0.28:curve=exp,afade=t=out:st=0.28:d=0.12"
+               if expr is None else f"aevalsrc='{expr}':d={d}:s=48000")
+        run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", src, "-ar", "48000", "-ac", "2", p])
+    return s
+
+
+def ts(t):
+    t = max(0, t); return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
+
+
+# ---------------------------------------------------------------- moteur
+def build(P, name, spec):
+    fmt = spec.get("format", "9:16"); V = fmt == "9:16"
+    SPEED = getattr(P, "SPEED", 1.12)
+    W, H = (1080, 1920) if V else (1920, 1080)
+    out = f"{P.WORK}/{name}"; os.makedirs(out, exist_ok=True)
+    TR = json.load(open(P.TRANSCRIPT)); FIX = P.FIX; KEY = P.KEY
+    snapper = Snapper(P)
+
+    def src_words(n):
+        return [(ws, we, w) for s in TR[str(n)] for ws, we, w in s["w"]]
+
+    # 1. segments (calage + accélération)
+    segs = []
+    for item in spec["segments"]:
+        n, a, b = item[:3]; raw = len(item) > 3 and item[3] == "raw"
+        if not raw: a, b = snapper.snap(n, a, b, src_words(n))
+        segs.append((n, a, b))
+    parts = []; allw = []; t0 = 0.0
+    for i, (n, a, b) in enumerate(segs):
+        d = b - a; p = f"{out}/s{i:03d}.mkv"; parts.append(p)
+        z = 1.0 if i % 2 == 0 else 1.12
+        vf = (f"scale={int(1080 * z)}:{int(1920 * z)}:flags=lanczos,crop=1080:1920:(iw-1080)/2:(ih-1920)/2.6,"
+              "eq=contrast=1.07:saturation=1.1:gamma=0.97,colortemperature=temperature=5800:mix=0.5,"
+              f"setpts=(PTS-STARTPTS)/{SPEED},fps={FPS},format=yuv420p")
+        nd = d / SPEED
+        af = f"atempo={SPEED},afade=t=in:d=0.015,afade=t=out:st={max(0, nd - 0.025):.3f}:d=0.025"
+        if not os.path.exists(p):
+            run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a:.3f}", "-i", P.SOURCES[n], "-t", f"{d:.3f}", "-vf", vf, "-af", af,
+                 "-ar", "48000", "-ac", "2", "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-c:a", "pcm_s16le", p])
+        # mots (fusion des apostrophes)
+        ws_ = []
+        for ws, we, w in src_words(n):
+            w = w.strip()
+            if not (a <= (ws + we) / 2 <= b): continue
+            if ws_ and (w.startswith("'") or w.startswith("-")) and ws_[-1][2][-1:] not in ",.?!":
+                ws_[-1][1] = min(we, b); ws_[-1][2] += w
+            else:
+                ws_.append([max(ws, a), min(we, b), w])
+        for ws, we, w in ws_:
+            w = FIX.get(w, w)
+            if w: allw.append([t0 + (ws - a) / SPEED, t0 + (we - a) / SPEED, w, i])
+        t0 += nd
+    T = t0
+    open(f"{out}/list.txt", "w").write("".join(f"file '{p}'\n" for p in parts))
+
+    def find(trig, nth):
+        hits = [x for x in allw if norm(x[2]) == trig or (len(trig) > 3 and norm(x[2]).endswith(trig))]
+        return hits[nth][0] if len(hits) > nth else None
+
+    # 2. habillages
+    sfx = make_sfx(P.WORK); events = []  # (start, end, kind, data)
+    for k, (trig, nth, dur, dark, lines) in enumerate(spec.get("full", [])):
+        st = find(trig, nth)
+        if st is None: print("!! introuvable", trig); continue
+        events.append([max(0, st - 0.04), min(T, st - 0.04 + dur), "full", (dark, lines)])
+    for k, (trig, nth, dur, what) in enumerate(spec.get("broll", [])):
+        st = find(trig, nth)
+        if st is None: print("!! introuvable", trig); continue
+        events.append([max(0, st - 0.12), min(T, st - 0.12 + dur), "card", what])
+    events.sort(key=lambda e: e[0])
+    for i in range(len(events) - 1):
+        if events[i][1] > events[i + 1][0]: events[i][1] = events[i + 1][0]
+    events = [e for e in events if e[1] - e[0] > 0.35]
+    emojis = []
+    for trig, nth, ch in spec.get("emoji", []):
+        st = find(trig, nth)
+        if st is None: print("!! introuvable", trig); continue
+        emojis.append((st, min(T, st + 1.3), ch))
+
+    overlays = []  # (path, start, end, x, y, still)
+    audio_fx = []  # (path, start, vol)
+    side = 0
+    for k, (st, en, kind, data) in enumerate(events):
+        d = en - st
+        if kind == "full":
+            dark, lines = data
+            img = type_card(W, H, dark, lines, center_y=int(H * (0.40 if V else 0.42)), scale=1.0 if V else 0.62)
+            p = f"{out}/full_{k}.png"; img.save(p)
+            overlays.append((p, st, en, 0, 0, True)); audio_fx.append((sfx["boom"], st, 0.55)); audio_fx.append((sfx["whoosh"], st - 0.25, 0.22))
+        else:
+            cw, ch = (880, 580) if V else (700, 460)
+            if data[0] == "vid":
+                fdir = f"{out}/vid_{k}"; os.makedirs(fdir, exist_ok=True)
+                run(["ffmpeg", "-v", "error", "-y", "-ss", "0.5", "-i", data[1], "-t", f"{d + 0.2:.3f}", "-vf",
+                     f"fps={FPS},scale={cw * 2}:{ch * 2}:force_original_aspect_ratio=increase,crop={cw}:{ch}", f"{fdir}/%04d.jpg"])
+                content = [Image.open(f"{fdir}/{f}").convert("RGB") for f in sorted(os.listdir(fdir))]; kb = True
+            elif data[0] == "img":
+                content = Image.open(data[1]).convert("RGB"); kb = True
+                content = cover(content, int(cw * 1.1), int(ch * 1.1), 1.0, *(data[2] if len(data) > 2 else (0.5, 0.45)))
+            else:
+                _, dark, lines = data
+                content = type_card(cw, ch, dark, lines, scale=0.78); kb = False
+            ang = [-3.5, 2.5, -2, 3][k % 4]
+            mov, mw, mh = float_card_mov(f"{out}/card_{k}", content, cw, ch, d, ang, kb)
+            if V: x, y = (W - mw) // 2, 520 - mh // 2
+            else:
+                x = (480 - mw // 2) if side % 2 == 0 else (1440 - mw // 2); y = 470 - mh // 2; side += 1
+            overlays.append((mov, st, en, x, y, False)); audio_fx.append((sfx["whoosh"], st - 0.22, 0.28))
+    for k, (st, en, ch) in enumerate(emojis):
+        size = 170 if V else 130
+        mov, C = emoji_mov(f"{out}/emoji_{k}", ch, size, en - st)
+        x, y = ((820, 1040) if V else (1340, 820))
+        overlays.append((mov, st, en, x - C // 2, y - C // 2, False)); audio_fx.append((sfx["pop"], st, 0.35))
+
+    # 3. sous-titres (Anton, mot à mot)
+    pages = []; g = []
+    for w in allw:
+        if g and (w[3] != g[-1][3] or w[0] - g[-1][1] > 0.6): pages.append(g); g = []
+        g.append(w)
+        if len(g) >= 4 or re.search(r"[.?!…]$", w[2]) or len(" ".join(x[2] for x in g)) > 20 or (len(g) >= 2 and w[2].endswith(",")):
+            pages.append(g); g = []
+    if g: pages.append(g)
+    if V:
+        pos = "\\an1\\pos(80,1250)"; small, big = 84, 150
+    else:
+        pos = "\\an2\\pos(960,1030)"; small, big = 60, 104
+    ass = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "WrapStyle: 2", "", "[V4+ Styles]",
+           "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+           f"Style: Cap,Anton,{big},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,3,4,1,0,0,0,1",
+           f"Style: Tag,Anton,{60 if V else 44},&H00FFFFFF,&H00FFFFFF,&H002323E2,&H002323E2,0,0,0,0,100,100,2,0,3,16,0,8,0,0,{150 if V else 50},1",
+           "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
+    if spec.get("title"):
+        ass.append(f"Dialogue: 3,{ts(0.05)},{ts(2.6)},Tag,,0,0,0,,{{\\fad(100,250)}}{spec['title']}")
+
+    def on_full(t):
+        return any(e[2] == "full" and e[0] <= t < e[1] for e in events)
+
+    for pi, g in enumerate(pages):
+        nxt = pages[pi + 1][0][0] if pi + 1 < len(pages) else T
+        end = min(max(g[-1][1] + 0.25, g[0][0] + 0.5), nxt)
+        words = [w[2].upper().rstrip(",.") for w in g]
+        nb = 1
+        if len(g) >= 2 and len(words[-1]) <= 3 and norm(g[-2][2]) not in STOP: nb = 2
+        if len(g) == 1: nb = 1
+        top_i = list(range(len(g) - nb)); bot_i = list(range(len(g) - nb, len(g)))
+        keyi = [i for i in range(len(g)) if norm(g[i][2]) in KEY or norm(g[i][2]).split("'")[-1] in KEY]
+        keyi = keyi[-1:]  # un seul mot clé par écran
+        for j in range(len(g)):
+            s = g[j][0]; e = g[j + 1][0] if j + 1 < len(g) else end
+            if e - s < 0.04: continue
+
+            def tok(i, glow=False):
+                vis = i <= j; isk = i in keyi
+                if glow:
+                    if isk and vis: return f"{{\\1a&HFF&\\3a&H30&\\4a&HFF&\\bord14\\blur16\\3c&H2323E2&}}{words[i]}"
+                    return f"{{\\alpha&HFF&}}{words[i]}"
+                col = "&H2323E2&" if isk else "&HFFFFFF&"
+                return f"{{\\alpha&H{'00' if vis else 'FF'}&\\c{col}}}{words[i]}"
+            for glow in (False, True):
+                top = " ".join(tok(i, glow) for i in top_i)
+                bot = " ".join(tok(i, glow) for i in bot_i)
+                txt = (f"{{\\fs{small}}}{top}\\N" if top_i else "") + f"{{\\fs{big}}}{bot}"
+                pop = "\\fscx80\\fscy80\\t(0,90,\\fscx100\\fscy100)" if j == 0 else ""
+                if glow and not any(i in keyi and i <= j for i in range(len(g))): continue
+                ass.append(f"Dialogue: {1 if glow else 2},{ts(s)},{ts(e)},Cap,,0,0,0,,{{{pos}{pop}}}{txt}")
+    open(f"{out}/subs.ass", "w").write("\n".join(ass) + "\n")
+
+    # 4. audio : voix traitée + bruitages, normalisation -14 LUFS en 2 passes
+    mix = f"{out}/mix.wav"
+    ins = ["-f", "concat", "-safe", "0", "-i", f"{out}/list.txt"]; fc = [f"[0:a]{VOICE}[v]"]; labels = ["[v]"]
+    for k, (p, st, vol) in enumerate(audio_fx):
+        ins += ["-i", p]; dl = int(max(0, st) * 1000)
+        fc.append(f"[{k + 1}:a]volume={vol},adelay={dl}|{dl}[f{k}]"); labels.append(f"[f{k}]")
+    fc.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0:duration=first[m]")
+    run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "[m]", "-vn", "-ar", "48000", "-t", f"{T:.3f}", mix])
+    meas = subprocess.run(["ffmpeg", "-hide_banner", "-i", mix, "-af", "loudnorm=I=-14:TP=-1.5:LRA=9:print_format=json", "-f", "null", "-"],
+                          capture_output=True, text=True).stderr
+    m = json.loads(meas[meas.rfind("{"):meas.rfind("}") + 1])
+    final_a = f"{out}/final.wav"
+    run(["ffmpeg", "-v", "error", "-y", "-i", mix, "-af",
+         f"loudnorm=I=-14:TP=-1.5:LRA=9:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true",
+         "-ar", "48000", final_a])
+
+    # 5. vidéo finale
+    ins = ["-f", "concat", "-safe", "0", "-i", f"{out}/list.txt"]; fc = []
+    if V:
+        fc.append("[0:v]null[b0]")
+    else:
+        fc.append("[0:v]split[a][b];[a]scale=1920:3414,crop=1920:1080,gblur=sigma=40,eq=brightness=-0.12:saturation=0.8[bg];"
+                  "[b]scale=608:1080[fg];[bg][fg]overlay=(W-w)/2:0[b0]")
+    last = "b0"
+    for k, (p, st, en, x, y, still) in enumerate(overlays):
+        if still: ins += ["-loop", "1", "-framerate", str(FPS), "-t", f"{en - st:.3f}", "-i", p]
+        else: ins += ["-i", p]
+        fc.append(f"[{k + 1}:v]setpts=PTS-STARTPTS+{st:.3f}/TB[o{k}]")
+        fc.append(f"[{last}][o{k}]overlay={x}:{y}:eof_action=pass:enable='between(t,{st:.3f},{en:.3f})'[l{k}]"); last = f"l{k}"
+    fc.append(f"[{last}]ass={out}/subs.ass:fontsdir={HERE}[vout]")
+    ins += ["-i", final_a]
+    final = f"{P.OUT}/{name}.mp4"; os.makedirs(P.OUT, exist_ok=True)
+    run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "[vout]", "-map", f"{len(overlays) + 1}:a",
+         "-t", f"{T:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-r", str(FPS),
+         "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", final])
+    print(f"{name}: {T:.1f}s, {len(events)} habillages, {len(emojis)} emojis -> {final}", flush=True)
+
+
+if __name__ == "__main__":
+    spec = importlib.util.spec_from_file_location("projet", sys.argv[1]); P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)
+    for name in (sys.argv[2:] or P.OUTPUTS):
+        build(P, name, P.OUTPUTS[name])

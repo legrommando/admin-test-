@@ -1,0 +1,94 @@
+"""Projet : vidéo d'intro « Jour 1/7 » (rushs IMG_4541 à IMG_4549, tournés le 15/12/2026)."""
+import glob, os
+UP = "/root/.claude/uploads/9d34f70b-bdcc-533d-87f1-9390e5c0918b"
+SP = "/tmp/claude-0/s/077611155985/scratchpad"
+SOURCES = {n: glob.glob(f"{UP}/*IMG_454{n}.mp4")[0] for n in range(1, 10)}
+AUDIO_DIR = f"{SP}/audio"          # wav 16 kHz mono par rush (transcribe.py)
+TRANSCRIPT = f"{SP}/tr.json"       # mots horodatés Whisper
+WORK = f"{SP}/v3"
+OUT = "/home/user/admin-test-/exports/v3"
+BROLL = f"{SP}/broll_sel"          # photos libres retenues
+SPEED = 1.12                       # voix accélérée, hauteur conservée
+
+FIX = {"gague,": "gag,", "prétation": "une prestation", "boubleur": "boomer", "ch'tard": "boutons", "bouton": "boutons",
+       "réseau.": "réseaux.", "aller": "allez", "Gourmand,": "", "remis": "Rémi", "Evidemment": "Évidemment"}
+KEY = set("boomer caméra 27 10 scroller léo monteur octobre l'eau couilles n'importe filmer 7 sept jours original plateforme "
+          "entretien vidéaste stories influenceuse prestation vendre merde test première réflexion oser poster 8 2 boutons "
+          "cassée mot fois smartphone audience possible services choisir".split())
+
+
+def B(name, fallback_dark, fallback_lines, focus=(0.5, 0.45)):
+    """B-roll photo si elle existe, sinon carte typographique."""
+    v, p = f"{BROLL}/{name}.mp4", f"{BROLL}/{name}.jpg"
+    if os.path.exists(v): return ("vid", v)
+    return ("img", p, focus) if os.path.exists(p) else ("type", fallback_dark, fallback_lines)
+
+
+SEVEN = ("sept", 0, 2.0, 1, [("7", "xb", 520, "red"), ("JOURS", "xb", 170, "fg")])
+MERDE = ("merde", -1, 9, 1, [("MERDE.", "xb", 220, "red")])
+
+R_INTRO = [
+    (5, 6.55, 11.2),
+    (3, 5.75, 12.55), (3, 14.15, 20.42), (3, 22.55, 24.65),
+    (4, 37.23, 39.58, "raw"), (4, 43.47, 45.06, "raw"),
+    (3, 25.7, 31.4), (3, 32.55, 33.95),
+    (3, 34.22, 35.6), (3, 37.7, 39.05), (3, 41.2, 41.65), (3, 42.02, 46.4),
+    (6, 46.8, 49.1), (3, 68.3, 72.95),
+    (6, 53.84, 55.27, "raw"), (6, 58.15, 63.6),
+    (9, 1.0, 9.05), (9, 24.95, 26.2), (9, 27.2, 27.95), (9, 28.15, 32.0), (9, 34.22, 35.03),
+    (8, 0.0, 5.28, "raw"),
+]
+R_BETISIER = [(1, 0.85, 7.3), (1, 11.8, 15.6), (6, 4.45, 10.65), (2, 16.25, 22.4), (3, 56.1, 59.6), (4, 70.6, 74.7),
+              (6, 16.4, 21.85), (8, 0.0, 5.28, "raw")]
+R_POURQUOI = [(5, 16.4, 23.35), (3, 25.7, 31.4), (3, 32.55, 33.95), (3, 34.22, 35.6), (3, 37.7, 39.05), (3, 41.2, 41.65),
+              (3, 42.02, 46.4), (4, 85.55, 87.85), (4, 89.1, 90.05), (4, 91.1, 93.85),
+              (9, 24.95, 26.2), (9, 27.2, 27.95), (9, 28.15, 32.0), (9, 34.22, 35.03)]
+LONG = (
+    [(1, 0.85, 7.3), (1, 11.8, 15.6)]                                                     # cold open : test micro
+    + [(4, 0.0, 7.9), (4, 8.55, 13.6), (4, 13.8, 18.6), (4, 25.3, 29.9), (4, 30.0, 35.3)]  # « nous y sommes »
+    + [(3, 5.75, 12.55), (3, 14.15, 20.42), (3, 22.55, 24.65)]                           # 27 ans à scroller
+    + [(4, 37.23, 39.58, "raw"), (4, 43.47, 45.06, "raw"), (4, 47.6, 53.85), (4, 55.45, 62.6)]  # présentation
+    + [(3, 25.7, 31.4), (3, 32.55, 33.95), (3, 34.22, 35.6), (3, 37.7, 39.05), (3, 41.2, 41.65), (3, 42.02, 46.4)]  # pourquoi
+    + [(4, 78.0, 79.8), (4, 81.4, 87.85), (4, 89.1, 90.05), (4, 91.1, 93.85)]           # oser
+    + [(6, 46.8, 49.1), (3, 68.3, 72.95), (6, 53.84, 55.27, "raw"), (6, 58.15, 63.6)]   # 7 jours + entretien
+    + [(9, 1.0, 11.6), (9, 11.95, 12.4), (9, 14.1, 21.45), (9, 24.95, 26.2), (9, 27.2, 27.95), (9, 28.15, 32.0), (9, 34.22, 35.03)]
+    + [(4, 97.0, 99.6)]                                                                   # « on se retrouve »
+    + [(3, 56.1, 59.6), (4, 70.6, 74.7), (2, 16.25, 22.4), (8, 0.0, 5.28, "raw")]       # bêtisier final
+)
+
+BR_COMMON = [
+    ("boomer", 0, 1.8, B("boomer", 1, [("OK", "xb", 200, "fg"), ("BOOMER", "xb", 200, "red")])),
+    ("observateur", 0, 1.8, B("binoculars", 0, [("27 ANS", "xb", 200, "red"), ("à observer", "it", 80, "grey")])),
+    ("scroller", 0, 2.2, B("scroll", 0, [("10 ANS", "xb", 200, "fg"), ("DE SCROLL", "xb", 130, "red")])),
+    ("caméra", 1, 1.6, B("tripod", 1, [("ENFIN", "it", 90, "fg"), ("DERRIÈRE", "xb", 150, "fg"), ("LA CAMÉRA", "xb", 150, "red")])),
+    ("léo", 0, 2.4, ("type", 1, [("LÉO", "xb", 240, "fg"), ("27 ans", "it", 80, "fg"), ("MONTEUR VIDÉO", "xb", 110, "red")])),
+    ("l'eau", 0, 1.8, B("dive", 1, [("SE JETER", "xb", 150, "fg"), ("À L'EAU", "xb", 170, "red")])),
+    ("n'importe", 0, 2.0, B("crowd", 0, [("N'IMPORTE", "xb", 150, "fg"), ("QUI", "xb", 280, "red")])),
+    ("original", 0, 2.2, ("type", 0, [("ULTRA", "xb", 150, "fg"), ("ORIGINAL", "xb", 160, "red"), ("(jamais vu)", "it", 70, "grey")])),
+    ("entretien", 0, 2.4, B("podcast", 1, [("L'ENTRETIEN", "xb", 130, "fg"), ("VIDÉASTE", "xb", 150, "red")])),
+    ("stories", 0, 1.8, B("selfie", 0, [("PAS QUE DES", "it", 72, "fg"), ("STORIES", "xb", 190, "red")])),
+    ("prestation", 0, 1.8, B("handshake", 0, [("UNE", "it", 80, "fg"), ("PRESTATION", "xb", 150, "red"), ("À VENDRE", "xb", 130, "fg")])),
+]
+EMO_INTRO = [("boomer", 0, "👴"), ("scroller", 0, "📱"), ("couilles", 0, "🥚"), ("original", 0, "🤡"), ("merde", 0, "💩"), ("vendre", 0, "💼")]
+
+OUTPUTS = {
+    "01_reel_intro_jour1": dict(format="9:16", title="JOUR 1/7", segments=R_INTRO, broll=BR_COMMON,
+                                full=[SEVEN, MERDE], emoji=EMO_INTRO),
+    "02_reel_betisier": dict(format="9:16", title="BÊTISIER", segments=R_BETISIER,
+                             broll=[("test", 1, 1.6, ("type", 0, [("TEST", "xb", 230, "red"), ("1, 2… 1, 2", "it", 84, "fg")])),
+                                    ("mot", 0, 1.6, ("type", 0, [("[MOT", "xb", 170, "fg"), ("INTROUVABLE]", "xb", 120, "red")])),
+                                    ("2", 0, 1.6, ("type", 1, [("7…", "xb", 200, "fg"), ("2 JOURS ?", "xb", 170, "red")]))],
+                             full=[("8", 0, 1.4, 0, [("8", "xb", 520, "red"), ("(non)", "it", 90, "fg")]), MERDE],
+                             emoji=[("première", 0, "😅"), ("boutons", 0, "🫣"), ("mot", 0, "🤔")]),
+    "03_reel_pourquoi_je_me_lance": dict(format="9:16", title="POURQUOI JE ME LANCE", segments=R_POURQUOI,
+                                         broll=[("réflexion", 0, 1.8, ("type", 0, [("DES MOIS DE", "it", 72, "fg"), ("RÉFLEXION", "xb", 160, "red")]))]
+                                         + [b for b in BR_COMMON if b[0] in ("l'eau", "n'importe", "prestation")],
+                                         full=[("oser", 0, 1.5, 1, [("OSER", "xb", 300, "red")])],
+                                         emoji=[("réflexion", 0, "🤔"), ("couilles", 0, "🥚"), ("vendre", 0, "💼")]),
+    "04_video_longue": dict(format="16:9", title="JOUR 1/7", segments=LONG,
+                            broll=BR_COMMON + [("smartphone", 0, 1.8, B("scroll", 1, [("SMARTPHONE", "xb", 150, "red")])),
+                                               ("audience", 0, 1.8, B("crowd", 1, [("UNE", "it", 80, "fg"), ("AUDIENCE", "xb", 160, "red")])),
+                                               ("services", 0, 1.8, B("editing", 0, [("MES", "it", 80, "fg"), ("SERVICES", "xb", 160, "red")]))],
+                            full=[("test", 1, 1.5, 0, [("TEST", "xb", 230, "red"), ("1, 2… 1, 2", "it", 84, "fg")]), SEVEN, MERDE],
+                            emoji=EMO_INTRO + [("première", 0, "😅"), ("oser", 0, "💪")]),
+}
