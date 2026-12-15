@@ -48,6 +48,32 @@ class Snapper:
             self.env[n] = db < np.percentile(db, 15) + 8
         return self.env[n]
 
+    def gain_db(self, n, target=-26.8):
+        """Gain pour amener la voix de chaque rush au même niveau (90e percentile des passages parlés)."""
+        if not hasattr(self, "_g"): self._g = {}
+        if n not in self._g:
+            x = np.frombuffer(open(f"{self.P.AUDIO_DIR}/{n}.wav", "rb").read()[44:], dtype=np.int16).astype(np.float32) / 32768
+            k = len(x) // 1600; r = 20 * np.log10(np.sqrt((x[:k * 1600].reshape(k, 1600) ** 2).mean(1)) + 1e-9)
+            sp = r[r > np.percentile(r, 40)]
+            self._g[n] = float(np.clip(target - np.percentile(sp, 90), -6, 9))
+        return self._g[n]
+
+    def split_pauses(self, n, a, b, max_gap=0.32, keep=0.09):
+        """Découpe un segment aux pauses internes > max_gap (on garde `keep` s de silence de chaque côté)."""
+        q = self.silent_mask(n); i0, i1 = int(a * 100), min(int(b * 100), len(q))
+        parts = []; start = a; j = i0
+        while j < i1:
+            if q[j]:
+                k = j
+                while k < i1 and q[k]: k += 1
+                if (k - j) / 100 > max_gap and j > i0 and k < i1:
+                    parts.append((start, j / 100 + keep)); start = k / 100 - keep
+                j = k
+            else:
+                j += 1
+        parts.append((start, b))
+        return [(x, y) for x, y in parts if y - x > 0.08]
+
     def snap(self, n, a, b, words):
         q = self.silent_mask(n); L = len(q)
         sil = lambda i: q[max(0, i):min(L, i + 6)].all()
@@ -214,7 +240,7 @@ def realign(allw, wav, out, seg_bounds):
     matched = sorted(m)
     print(f"   synchro : {len(matched)}/{len(allw)} mots retrouvés dans l'audio final", flush=True)
     res = []
-    for i, (s, e, w, seg) in enumerate(allw):
+    for i, (s, e, w, seg, *extra) in enumerate(allw):
         if i in m:
             s2, e2 = new[m[i]][0], new[m[i]][1]
         else:
@@ -224,7 +250,7 @@ def realign(allw, wav, out, seg_bounds):
             s2, e2 = s + o, e + o
         lo, hi = seg_bounds[seg]
         s2 = min(max(s2, lo), hi - 0.05); e2 = min(max(e2, s2 + 0.05), hi)
-        res.append([s2, e2, w, seg])
+        res.append([s2, e2, w, seg, *extra])
     # attaques réelles (énergie, pas de 10 ms)
     x = np.frombuffer(open(wav, "rb").read()[44:], dtype=np.int16).astype(np.float32) / 32768
     k = len(x) // 160
@@ -259,17 +285,19 @@ def build(P, name, spec):
     for item in spec["segments"]:
         n, a, b = item[:3]; raw = len(item) > 3 and item[3] == "raw"
         if not raw: a, b = snapper.snap(n, a, b, src_words(n))
-        segs.append((n, a, b))
+        gi = len({g for *_, g in segs})
+        for x, y in snapper.split_pauses(n, a, b):
+            segs.append((n, x, y, gi))
     parts = []; allw = []; t0 = 0.0
-    for i, (n, a, b) in enumerate(segs):
+    for i, (n, a, b, gi) in enumerate(segs):
         d = b - a; p = f"{out}/s{i:03d}.mkv"; parts.append(p)
-        z = 1.0 if i % 2 == 0 else 1.12
+        z = 1.0 if gi % 2 == 0 else 1.12
         vf = (f"scale={int(1080 * z)}:{int(1920 * z)}:flags=lanczos,crop=1080:1920:(iw-1080)/2:(ih-1920)/2.6,"
               "eq=contrast=1.07:saturation=1.1:gamma=0.97,colortemperature=temperature=5800:mix=0.5,"
               f"setpts=(PTS-STARTPTS)/{SPEED},fps={FPS},trim=duration=__ND__,setpts=PTS-STARTPTS,format=yuv420p")
         nd = round(d / SPEED * FPS) / FPS          # durée exacte, multiple d'une image -> zéro dérive A/V
         vf = vf.replace("__ND__", f"{nd:.6f}")
-        af = (f"atempo={SPEED},apad,atrim=duration={nd:.6f},asetpts=PTS-STARTPTS,"
+        af = (f"volume={snapper.gain_db(n):.2f}dB,atempo={SPEED},apad,atrim=duration={nd:.6f},asetpts=PTS-STARTPTS,"
               f"afade=t=in:d=0.015,afade=t=out:st={max(0, nd - 0.025):.3f}:d=0.025")
         if not os.path.exists(p):
             run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a:.3f}", "-i", P.SOURCES[n], "-t", f"{d:.3f}", "-vf", vf, "-af", af,
@@ -285,20 +313,20 @@ def build(P, name, spec):
                 ws_.append([max(ws, a), min(we, b), w])
         for ws, we, w in ws_:
             w = FIX.get(w, w)
-            if w: allw.append([t0 + (ws - a) / SPEED, t0 + (we - a) / SPEED, w, i])
+            if w: allw.append([t0 + (ws - a) / SPEED, t0 + (we - a) / SPEED, w, i, gi])
         t0 += nd
     T = t0
     open(f"{out}/list.txt", "w").write("".join(f"file '{p}'\n" for p in parts))
     # 1b. recalage des mots sur l'audio réellement monté (re-transcription + attaques)
     seg_bounds = []; acc = 0.0
-    for (n, a, b) in segs:
+    for (n, a, b, _g) in segs:
         nd = round((b - a) / SPEED * FPS) / FPS; seg_bounds.append((acc, acc + nd)); acc += nd
     vo = f"{out}/voice16k.wav"
     run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{out}/list.txt", "-vn", "-ac", "1", "-ar", "16000", vo])
     allw = realign(allw, vo, out, seg_bounds)
 
     def find(trig, nth):
-        hits = [x for x in allw if norm(x[2]) == trig or (len(trig) > 3 and norm(x[2]).endswith(trig))]
+        hits = [x for x in allw if norm(x[2]) == trig or (len(trig) > 3 and (norm(x[2]).endswith(trig) or norm(x[2]).startswith(trig)))]
         return hits[nth][0] if len(hits) > nth else None
 
     # 2. habillages
@@ -331,8 +359,21 @@ def build(P, name, spec):
             img = type_card(W, H, dark, lines, center_y=int(H * (0.40 if V else 0.42)), scale=1.0 if V else 0.62)
             p = f"{out}/full_{k}.png"; img.save(p)
             overlays.append((p, st, en, 0, 0, True)); audio_fx.append((sfx["boom"], st, 0.55)); audio_fx.append((sfx["whoosh"], st - 0.25, 0.22))
+        elif not V and data[0] in ("vid", "img"):
+            # 16:9 : B-roll plein écran (norme YouTube), la voix continue dessous
+            clip = f"{out}/full_broll_{k}.mp4"
+            if data[0] == "vid":
+                run(["ffmpeg", "-v", "error", "-y", "-ss", "0.5", "-i", data[1], "-t", f"{d:.3f}", "-vf",
+                     f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps={FPS},format=yuv420p",
+                     "-an", "-c:v", "libx264", "-crf", "16", "-preset", "fast", clip])
+            else:
+                nfr = max(2, int(d * FPS))
+                run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-i", data[1], "-t", f"{d:.3f}", "-vf",
+                     f"scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,zoompan=z='1+0.08*on/{nfr}':d=1:s=1920x1080:fps={FPS},format=yuv420p",
+                     "-c:v", "libx264", "-crf", "16", "-preset", "fast", clip])
+            overlays.append((clip, st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st - 0.22, 0.28))
         else:
-            cw, ch = (880, 580) if V else (700, 460)
+            cw, ch = (880, 580) if V else (620, 410)
             if data[0] == "vid":
                 fdir = f"{out}/vid_{k}"; os.makedirs(fdir, exist_ok=True)
                 run(["ffmpeg", "-v", "error", "-y", "-ss", "0.5", "-i", data[1], "-t", f"{d + 0.2:.3f}", "-vf",
@@ -348,18 +389,18 @@ def build(P, name, spec):
             mov, mw, mh = float_card_mov(f"{out}/card_{k}", content, cw, ch, d, ang, kb)
             if V: x, y = (W - mw) // 2, 520 - mh // 2
             else:
-                x = (480 - mw // 2) if side % 2 == 0 else (1440 - mw // 2); y = 470 - mh // 2; side += 1
+                x = (400 - mw // 2) if side % 2 == 0 else (1520 - mw // 2); y = 430 - mh // 2; side += 1
             overlays.append((mov, st, en, x, y, False)); audio_fx.append((sfx["whoosh"], st - 0.22, 0.28))
     for k, (st, en, ch) in enumerate(emojis):
         size = 170 if V else 130
         mov, C = emoji_mov(f"{out}/emoji_{k}", ch, size, en - st)
-        x, y = ((820, 1040) if V else (1340, 820))
+        x, y = ((820, 1040) if V else (1300, 760))
         overlays.append((mov, st, en, x - C // 2, y - C // 2, False)); audio_fx.append((sfx["pop"], st, 0.35))
 
     # 3. sous-titres (Anton, mot à mot)
     pages = []; g = []
     for w in allw:
-        if g and (w[3] != g[-1][3] or w[0] - g[-1][1] > 0.6): pages.append(g); g = []
+        if g and (w[4] != g[-1][4] or w[0] - g[-1][1] > 0.6): pages.append(g); g = []
         g.append(w)
         if len(g) >= 4 or re.search(r"[.?!…]$", w[2]) or len(" ".join(x[2] for x in g)) > 20 or (len(g) >= 2 and w[2].endswith(",")):
             pages.append(g); g = []
@@ -367,7 +408,7 @@ def build(P, name, spec):
     if V:
         pos = "\\an1\\pos(80,1250)"; small, big = 84, 150
     else:
-        pos = "\\an2\\pos(960,1030)"; small, big = 60, 104
+        pos = "\\an2\\pos(960,1035)"; small, big = 66, 126
     ass = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "WrapStyle: 2", "", "[V4+ Styles]",
            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
            f"Style: Cap,Anton,{big},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,3,4,1,0,0,0,1",
@@ -431,7 +472,7 @@ def build(P, name, spec):
         fc.append("[0:v]null[b0]")
     else:
         fc.append("[0:v]split[a][b];[a]scale=1920:3414,crop=1920:1080,gblur=sigma=40,eq=brightness=-0.12:saturation=0.8[bg];"
-                  "[b]scale=608:1080[fg];[bg][fg]overlay=(W-w)/2:0[b0]")
+                  "[b]crop=1080:1350:0:(ih-1350)*0.3,scale=864:1080[fg];[bg][fg]overlay=(W-w)/2:0[b0]")
     last = "b0"
     for k, (p, st, en, x, y, still) in enumerate(overlays):
         if still: ins += ["-loop", "1", "-framerate", str(FPS), "-t", f"{en - st:.3f}", "-i", p]

@@ -10,7 +10,7 @@ OUT = "/home/user/admin-test-/exports/v3"
 BROLL = f"{SP}/broll_sel"          # photos libres retenues
 SPEED = 1.12                       # voix accélérée, hauteur conservée
 
-FIX = {"gague,": "gag,", "prétation": "une prestation", "boubleur": "boomer", "ch'tard": "boutons", "bouton": "boutons",
+FIX = {"gague,": "gag,", "prétation": "des prestations", "prétations": "prestations", "vite": "huit", "boubleur": "boomer", "ch'tard": "boutons", "bouton": "boutons",
        "réseau.": "réseaux.", "aller": "allez", "Gourmand,": "", "remis": "Rémi", "Evidemment": "Évidemment"}
 KEY = set("boomer caméra 27 10 scroller léo monteur octobre l'eau couilles n'importe filmer 7 sept jours original plateforme "
           "entretien vidéaste stories influenceuse prestation vendre merde test première réflexion oser poster 8 2 boutons "
@@ -27,33 +27,33 @@ def B(name, fallback_dark, fallback_lines, focus=(0.5, 0.45)):
 SEVEN = ("sept", 0, 2.0, 1, [("7", "xb", 520, "red"), ("JOURS", "xb", 170, "fg")])
 MERDE = ("merde", -1, 9, 1, [("MERDE.", "xb", 220, "red")])
 
-R_INTRO = [
-    (5, 6.55, 11.2),
-    (3, 5.75, 12.55), (3, 14.15, 20.42), (3, 22.55, 24.65),
-    (4, 37.23, 39.58, "raw"), (4, 43.47, 45.06, "raw"),
-    (3, 25.7, 31.4), (3, 32.55, 33.95),
-    (3, 34.22, 35.6), (3, 37.7, 39.05), (3, 41.2, 41.65), (3, 42.02, 46.4),
-    (6, 46.8, 49.1), (3, 68.3, 72.95),
-    (6, 53.84, 55.27, "raw"), (6, 58.15, 63.6),
-    (9, 1.0, 9.05), (9, 24.95, 26.2), (9, 27.2, 27.95), (9, 28.15, 32.0), (9, 34.22, 35.03),
-    (8, 0.0, 5.28, "raw"),
-]
-R_BETISIER = [(1, 0.85, 7.3), (1, 11.8, 15.6), (6, 4.45, 10.65), (2, 16.25, 22.4), (3, 56.1, 59.6), (4, 70.6, 74.7),
-              (6, 16.4, 21.85), (8, 0.0, 5.28, "raw")]
-R_POURQUOI = [(5, 16.4, 23.35), (3, 25.7, 31.4), (3, 32.55, 33.95), (3, 34.22, 35.6), (3, 37.7, 39.05), (3, 41.2, 41.65),
-              (3, 42.02, 46.4), (4, 85.55, 87.85), (4, 89.1, 90.05), (4, 91.1, 93.85),
-              (9, 24.95, 26.2), (9, 27.2, 27.95), (9, 28.15, 32.0), (9, 34.22, 35.03)]
+# Dérush v4 : phrases complètes, pauses internes resserrées automatiquement par le moteur.
+POURQUOI = [(3, 25.7, 31.4), (3, 32.68, 34.0, "raw"), (3, 34.22, 46.45)]   # se jeter à l'eau / n'importe qui peut le faire
+SEPT_JOURS = [(6, 46.8, 49.1), (6, 50.8, 55.35), (6, 58.14, 63.75, "raw"), (3, 68.3, 72.95)]  # 7 jours, entretien, ultra original
+PRESTA = [(9, 28.0, 35.7)]                                                  # au-delà de l'influenceuse : des prestations à vendre
+CHUTE = [(8, 0.0, 5.28, "raw")]                                             # « Et oui je vais poster pendant… Merde »
+
+R_INTRO = ([(5, 6.55, 11.2)]                                                # hook boomer
+           + [(3, 5.75, 12.55), (3, 14.15, 20.42), (3, 22.55, 24.65)]      # 27 ans à scroller
+           + [(4, 37.23, 39.58, "raw"), (4, 43.58, 45.06, "raw")]          # Léo, 27 ans, monteur depuis octobre
+           + POURQUOI + SEPT_JOURS + [(9, 1.0, 9.05)] + PRESTA + CHUTE)
+R_BETISIER = [(1, 0.85, 7.3), (1, 11.8, 15.6),                              # test micro, « ma première fois »
+              (6, 4.45, 10.6, "raw"),                                       # les boutons
+              (2, 16.25, 22.4),                                             # le mot introuvable
+              (3, 50.6, 55.5),                                              # « je m'en suis huit… c'est 7 »
+              (4, 70.6, 74.7),                                              # « j'allais montrer 8 »
+              (6, 16.4, 21.6, "raw")] + CHUTE
+R_POURQUOI = [(5, 16.5, 23.65, "raw")] + POURQUOI + [(4, 86.2, 93.95)] + PRESTA
 LONG = (
     [(1, 0.85, 7.3), (1, 11.8, 15.6)]                                                     # cold open : test micro
     + [(4, 0.0, 7.9), (4, 8.55, 13.6), (4, 13.8, 18.6), (4, 25.3, 29.9), (4, 30.0, 35.3)]  # « nous y sommes »
     + [(3, 5.75, 12.55), (3, 14.15, 20.42), (3, 22.55, 24.65)]                           # 27 ans à scroller
-    + [(4, 37.23, 39.58, "raw"), (4, 43.47, 45.06, "raw"), (4, 47.6, 53.85), (4, 55.45, 62.6)]  # présentation
-    + [(3, 25.7, 31.4), (3, 32.55, 33.95), (3, 34.22, 35.6), (3, 37.7, 39.05), (3, 41.2, 41.65), (3, 42.02, 46.4)]  # pourquoi
-    + [(4, 78.0, 79.8), (4, 81.4, 87.85), (4, 89.1, 90.05), (4, 91.1, 93.85)]           # oser
-    + [(6, 46.8, 49.1), (3, 68.3, 72.95), (6, 53.84, 55.27, "raw"), (6, 58.15, 63.6)]   # 7 jours + entretien
-    + [(9, 1.0, 11.6), (9, 11.95, 12.4), (9, 14.1, 21.45), (9, 24.95, 26.2), (9, 27.2, 27.95), (9, 28.15, 32.0), (9, 34.22, 35.03)]
-    + [(4, 97.0, 99.6)]                                                                   # « on se retrouve »
-    + [(3, 56.1, 59.6), (4, 70.6, 74.7), (2, 16.25, 22.4), (8, 0.0, 5.28, "raw")]       # bêtisier final
+    + [(4, 37.23, 39.58, "raw"), (4, 43.58, 45.06, "raw"), (4, 47.6, 53.85), (4, 55.45, 62.6)]  # présentation
+    + POURQUOI + [(4, 78.0, 93.95)]                                                       # pourquoi + oser
+    + SEPT_JOURS
+    + [(9, 1.0, 22.2)] + PRESTA                                                           # pas que des stories, me choisir
+    + [(4, 96.3, 100.8)]                                                                  # « on se retrouve »
+    + [(3, 50.6, 55.5), (4, 70.6, 74.7), (2, 16.25, 22.4)] + CHUTE                        # bêtisier final
 )
 
 BR_COMMON = [
@@ -77,8 +77,8 @@ OUTPUTS = {
     "02_reel_betisier": dict(format="9:16", title="BÊTISIER", segments=R_BETISIER,
                              broll=[("test", 1, 1.6, ("type", 0, [("TEST", "xb", 230, "red"), ("1, 2… 1, 2", "it", 84, "fg")])),
                                     ("mot", 0, 1.6, ("type", 0, [("[MOT", "xb", 170, "fg"), ("INTROUVABLE]", "xb", 120, "red")])),
-                                    ("2", 0, 1.6, ("type", 1, [("7…", "xb", 200, "fg"), ("2 JOURS ?", "xb", 170, "red")]))],
-                             full=[("8", 0, 1.4, 0, [("8", "xb", 520, "red"), ("(non)", "it", 90, "fg")]), MERDE],
+                                    ("huit", 0, 1.6, ("type", 1, [("8 ?", "xb", 260, "red"), ("(c'est 7)", "it", 90, "fg")]))],
+                             full=[("8", 0, 1.4, 0, [("8", "xb", 520, "red"), ("(encore)", "it", 90, "fg")]), MERDE],
                              emoji=[("première", 0, "😅"), ("boutons", 0, "🫣"), ("mot", 0, "🤔")]),
     "03_reel_pourquoi_je_me_lance": dict(format="9:16", title="POURQUOI JE ME LANCE", segments=R_POURQUOI,
                                          broll=[("réflexion", 0, 1.8, ("type", 0, [("DES MOIS DE", "it", 72, "fg"), ("RÉFLEXION", "xb", 160, "red")]))]
