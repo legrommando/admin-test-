@@ -304,7 +304,7 @@ def build(P, name, spec):
                  "-ar", "48000", "-ac", "2", "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-c:a", "pcm_s16le", p])
         # mots (fusion des apostrophes)
         # un mot appartient au segment où il COMMENCE (tokens fusionnés d'abord : c + 'est -> c'est)
-        ws_ = [[max(ws, a), min(we, b), w] for ws, we, w in merge_tokens(src_words(n)) if a - 0.08 <= ws < b - 0.04]
+        ws_ = [[max(ws, a), min(we, b), w] for ws, we, w in merge_tokens(src_words(n)) if (a - 0.08 <= ws or (ws + we) / 2 >= a) and ws < b - 0.04]
         for ws, we, w in ws_:
             w = FIX.get(w, w)
             if w: allw.append([t0 + (ws - a) / SPEED, t0 + (we - a) / SPEED, w, i, gi])
@@ -350,6 +350,13 @@ def build(P, name, spec):
         if st is None: print("!! introuvable", trig); continue
         emojis.append((st, min(T, st + 1.3), ch))
 
+    zooms = []
+    for trig, nth, dur in spec.get("zoom", []):
+        st = find(trig, nth)
+        if st is None: print("!! introuvable (zoom)", trig); continue
+        zooms.append((max(0, st - 0.05), min(T, st - 0.05 + dur)))
+    zooms = [z for z in zooms if not any(e[2] == "full" and e[0] < z[1] and z[0] < e[1] for e in events)]
+
     overlays = []  # (path, start, end, x, y, still)
     audio_fx = []  # (path, start, vol)
     side = 0
@@ -365,7 +372,7 @@ def build(P, name, spec):
             clip = f"{out}/full_broll_{k}.mp4"
             if data[0] == "vid":
                 run(["ffmpeg", "-v", "error", "-y", "-ss", "0.5", "-i", data[1], "-t", f"{d:.3f}", "-vf",
-                     f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,fps={FPS},format=yuv420p",
+                     f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080:(iw-1920)*{(data[2] if len(data) > 2 else (0.5, 0.4))[0]}:(ih-1080)*{(data[2] if len(data) > 2 else (0.5, 0.4))[1]},fps={FPS},format=yuv420p",
                      "-an", "-c:v", "libx264", "-crf", "16", "-preset", "fast", clip])
             else:
                 nfr = max(2, int(d * FPS))
@@ -374,11 +381,12 @@ def build(P, name, spec):
                      "-c:v", "libx264", "-crf", "16", "-preset", "fast", clip])
             overlays.append((clip, st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st - 0.22, 0.28))
         else:
-            cw, ch = (880, 580) if V else (620, 410)
+            cw, ch = (760, 500) if V else (620, 410)
+            fx, fy = data[2] if len(data) > 2 and isinstance(data[2], tuple) else (0.5, 0.45)
             if data[0] == "vid":
                 fdir = f"{out}/vid_{k}"; os.makedirs(fdir, exist_ok=True)
                 run(["ffmpeg", "-v", "error", "-y", "-ss", "0.5", "-i", data[1], "-t", f"{d + 0.2:.3f}", "-vf",
-                     f"fps={FPS},scale={cw * 2}:{ch * 2}:force_original_aspect_ratio=increase,crop={cw}:{ch}", f"{fdir}/%04d.jpg"])
+                     f"fps={FPS},scale={cw * 2}:{ch * 2}:force_original_aspect_ratio=increase,crop={cw}:{ch}:(iw-{cw})*{fx}:(ih-{ch})*{fy}", f"{fdir}/%04d.jpg"])
                 content = [Image.open(f"{fdir}/{f}").convert("RGB") for f in sorted(os.listdir(fdir))]; kb = True
             elif data[0] == "img":
                 content = Image.open(data[1]).convert("RGB"); kb = True
@@ -388,7 +396,7 @@ def build(P, name, spec):
                 content = type_card(cw, ch, dark, lines, scale=0.78); kb = False
             ang = [-3.5, 2.5, -2, 3][k % 4]
             mov, mw, mh = float_card_mov(f"{out}/card_{k}", content, cw, ch, d, ang, kb)
-            if V: x, y = (W - mw) // 2, 520 - mh // 2
+            if V: x, y = (W - mw) // 2, 330 - mh // 2   # au-dessus des yeux, sous le titre
             else:
                 x = (400 - mw // 2) if side % 2 == 0 else (1520 - mw // 2); y = 430 - mh // 2; side += 1
             overlays.append((mov, st, en, x, y, False)); audio_fx.append((sfx["whoosh"], st - 0.22, 0.28))
@@ -452,11 +460,30 @@ def build(P, name, spec):
     open(f"{out}/subs.ass", "w").write("\n".join(ass) + "\n")
 
     # 4. audio : voix traitée + bruitages, normalisation -14 LUFS en 2 passes
+    # nettoyage : respirations / bruits ENTRE les mots atténués de 18 dB. Double sécurité : on ne touche
+    # jamais une trame dont l'énergie ressemble à de la parole (au cas où un mot serait mal horodaté).
+    gate = f"{out}/gate.wav"; sr = 48000; floor = 10 ** (-18 / 20)
+    import wave
+    with wave.open(vo) as wf: x = np.frombuffer(wf.readframes(wf.getnframes()), "<i2").astype(np.float32) / 32768
+    nf = len(x) // 160; db = 20 * np.log10(np.sqrt((x[:nf * 160].reshape(nf, 160) ** 2).mean(1)) + 1e-9)
+    gap = np.ones(nf, bool)
+    for w in allw: gap[max(0, int((w[0] - 0.07) * 100)):int((w[1] + 0.09) * 100)] = False
+    sp = np.median(db[~gap]) if (~gap).any() else -30
+    keep = ~gap | (db > sp - 12)
+    keep = np.convolve(keep.astype(float), np.ones(13), mode="same") > 0      # ±60 ms autour de tout ce qui est gardé
+    print(f"   nettoyage : {100 * (~keep).mean():.0f}% du temps atténué (respirations/bruits)", flush=True)
+    env = np.repeat(np.where(keep, 1.0, floor).astype(np.float32), 480)
+    env = np.concatenate([env, np.ones(int(T * sr) + sr - len(env), np.float32)]) if len(env) < int(T * sr) + sr else env
+    k_ = np.hanning(int(0.03 * sr)); env = np.convolve(env, k_ / k_.sum(), mode="same").astype(np.float32)
+    with wave.open(gate, "wb") as wf:
+        wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr); wf.writeframes((np.clip(env, 0, 1) * 32767).astype("<i2").tobytes())
     mix = f"{out}/mix.wav"
-    ins = ["-f", "concat", "-safe", "0", "-i", f"{out}/list.txt"]; fc = [f"[0:a]{VOICE}[v]"]; labels = ["[v]"]
+    ins = ["-f", "concat", "-safe", "0", "-i", f"{out}/list.txt", "-i", gate]
+    fc = [f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo[g];[0:a]aformat=sample_rates=48000:channel_layouts=stereo[a0];"
+          f"[a0][g]amultiply,{VOICE}[v]"]; labels = ["[v]"]
     for k, (p, st, vol) in enumerate(audio_fx):
         ins += ["-i", p]; dl = int(max(0, st) * 1000)
-        fc.append(f"[{k + 1}:a]volume={vol},adelay={dl}|{dl}[f{k}]"); labels.append(f"[f{k}]")
+        fc.append(f"[{k + 2}:a]volume={vol},adelay={dl}|{dl}[f{k}]"); labels.append(f"[f{k}]")
     fc.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0:duration=first[m]")
     run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "[m]", "-vn", "-ar", "48000", "-t", f"{T:.3f}", mix])
     meas = subprocess.run(["ffmpeg", "-hide_banner", "-i", mix, "-af", "loudnorm=I=-14:TP=-1.5:LRA=9:print_format=json", "-f", "null", "-"],
@@ -475,6 +502,10 @@ def build(P, name, spec):
         fc.append("[0:v]split[a][b];[a]scale=1920:3414,crop=1920:1080,gblur=sigma=40,eq=brightness=-0.12:saturation=0.8[bg];"
                   "[b]crop=1080:1350:0:(ih-1350)*0.3,scale=864:1080[fg];[bg][fg]overlay=(W-w)/2:0[b0]")
     last = "b0"
+    if zooms:
+        zf = 1.16; en_ = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in zooms)
+        fc.append(f"[b0]split[bz0][bz1];[bz1]crop=iw/{zf}:ih/{zf}:(iw-iw/{zf})/2:(ih-ih/{zf})*0.3,scale={W}:{H}:flags=lanczos[zz];"
+                  f"[bz0][zz]overlay=0:0:enable='{en_}'[bzz]"); last = "bzz"
     for k, (p, st, en, x, y, still) in enumerate(overlays):
         if still: ins += ["-loop", "1", "-framerate", str(FPS), "-t", f"{en - st:.3f}", "-i", p]
         else: ins += ["-i", p]
@@ -486,7 +517,7 @@ def build(P, name, spec):
     run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "[vout]", "-map", f"{len(overlays) + 1}:a",
          "-t", f"{T:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-r", str(FPS),
          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", final])
-    print(f"{name}: {T:.1f}s, {len(events)} habillages, {len(emojis)} emojis -> {final}", flush=True)
+    print(f"{name}: {T:.1f}s, {len(events)} habillages, {len(emojis)} emojis, {len(zooms)} zooms -> {final}", flush=True)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ TRANSCRIPT = f"{SP}/tr_medium.json"  # mots horodatés Whisper medium
 WORK = f"{SP}/v3"
 OUT = "/home/user/admin-test-/exports/v3"
 BROLL = f"{SP}/broll_sel"          # photos libres retenues
-SPEED = 1.12                       # voix accélérée, hauteur conservée
+SPEED = 1.18                       # voix accélérée, hauteur conservée (v5 : un peu plus dynamique)
 
 FIX = {"gague,": "gag,", "prétation": "des prestations", "prétations": "prestations", "vite": "huit", "boubleur": "boomer", "ch'tard": "boutons", "bouton": "boutons",
        "réseau.": "réseaux.", "aller": "allez", "Gourmand,": "", "remis": "Rémi", "J'ai": "J'ai", "oublié": "oublie", "zgeig,": "gag,", "Evidemment": "Évidemment"}
@@ -31,9 +31,9 @@ KEY = set("boomer caméra 27 10 scroller léo monteur octobre l'eau couilles n'i
 
 
 def B(name, fallback_dark, fallback_lines, focus=(0.5, 0.45)):
-    """B-roll photo si elle existe, sinon carte typographique."""
+    """B-roll vidéo/photo si elle existe, sinon carte typographique. focus = point de cadrage (x, y) 0..1."""
     v, p = f"{BROLL}/{name}.mp4", f"{BROLL}/{name}.jpg"
-    if os.path.exists(v): return ("vid", v)
+    if os.path.exists(v): return ("vid", v, focus)
     return ("img", p, focus) if os.path.exists(p) else ("type", fallback_dark, fallback_lines)
 
 
@@ -49,7 +49,9 @@ CHUTE = [(8, 0.0, 5.28, "raw")]                                             # «
 R_INTRO = ([(5, 6.55, 11.2)]                                                # hook boomer
            + [(3, 5.75, 12.55), (3, 14.15, 20.42), (3, 22.55, 24.65)]      # 27 ans à scroller
            + [(4, 37.23, 39.58, "raw"), (4, 43.58, 45.06, "raw")]          # Léo, 27 ans, monteur depuis octobre
-           + POURQUOI + SEPT_JOURS + [(9, 1.0, 9.05)] + PRESTA + CHUTE)
+           + POURQUOI + SEPT_JOURS
+           + [(9, 1.0, 5.85), (9, 7.40, 9.05)]                            # « pas que des stories [de merde] dont… » (coupé à la demande)
+           + PRESTA)                                                       # fin sur « une prestation à vendre » (chute « merde » retirée)
 R_BETISIER = [(1, 0.85, 7.3), (1, 11.8, 15.6),                              # test micro, « ma première fois »
               (6, 4.45, 10.6, "raw"),                                       # les boutons
               (2, 16.25, 22.4),                                             # le mot introuvable
@@ -70,38 +72,56 @@ LONG = (
 )
 
 BR_COMMON = [
-    ("boomer", 0, 1.8, B("boomer", 1, [("OK", "xb", 200, "fg"), ("BOOMER", "xb", 200, "red")])),
+    ("boomer", 0, 1.8, B("boomer", 1, [("OK", "xb", 200, "fg"), ("BOOMER", "xb", 200, "red")], (0.5, 0.12))),
     ("observateur", 0, 1.8, B("binoculars", 0, [("27 ANS", "xb", 200, "red"), ("à observer", "it", 80, "grey")])),
     ("scroller", 0, 2.2, B("scroll", 0, [("10 ANS", "xb", 200, "fg"), ("DE SCROLL", "xb", 130, "red")])),
     ("caméra", 1, 1.6, B("tripod", 1, [("ENFIN", "it", 90, "fg"), ("DERRIÈRE", "xb", 150, "fg"), ("LA CAMÉRA", "xb", 150, "red")])),
     ("léo", 0, 2.4, ("type", 1, [("LÉO", "xb", 240, "fg"), ("27 ans", "it", 80, "fg"), ("MONTEUR VIDÉO", "xb", 110, "red")])),
+    ("monteur", 0, 1.6, B("editor", 1, [("MONTEUR", "xb", 170, "red")])),
     ("l'eau", 0, 1.8, B("dive", 1, [("SE JETER", "xb", 150, "fg"), ("À L'EAU", "xb", 170, "red")])),
+    ("filmer", 0, 1.5, B("camera", 1, [("SE FILMER", "xb", 160, "red")], (0.5, 0.35))),
     ("n'importe", 0, 2.0, B("crowd", 0, [("N'IMPORTE", "xb", 150, "fg"), ("QUI", "xb", 280, "red")])),
     ("original", 0, 2.2, ("type", 0, [("ULTRA", "xb", 150, "fg"), ("ORIGINAL", "xb", 160, "red"), ("(jamais vu)", "it", 70, "grey")])),
     ("entretien", 0, 2.4, B("podcast", 1, [("L'ENTRETIEN", "xb", 130, "fg"), ("VIDÉASTE", "xb", 150, "red")])),
     ("stories", 0, 1.8, B("selfie", 0, [("PAS QUE DES", "it", 72, "fg"), ("STORIES", "xb", 190, "red")])),
+    ("téléphone", 0, 1.4, B("phone", 0, [("MON TÉLÉPHONE", "xb", 140, "red")])),
+    ("influenceuse", 0, 1.6, B("influencer", 0, [("INFLUENCEUSE", "xb", 140, "red")], (0.35, 0.3))),
     ("prestation", 0, 1.8, B("handshake", 0, [("UNE", "it", 80, "fg"), ("PRESTATION", "xb", 150, "red"), ("À VENDRE", "xb", 130, "fg")])),
 ]
-EMO_INTRO = [("boomer", 0, "👴"), ("scroller", 0, "📱"), ("couilles", 0, "🥚"), ("original", 0, "🤡"), ("merde", 0, "💩"), ("vendre", 0, "💼")]
+# emojis : toujours le SENS de la phrase (réfléchir -> cerveau, scroller -> téléphone, etc.)
+EMO_INTRO = [("boomer", 0, "👴"), ("observateur", 0, "👀"), ("octobre", 0, "🍂"), ("couilles", 0, "🥚"), ("monde", 0, "🙅"),
+             ("caméra", 2, "🎥"), ("vidéaste", 0, "🎬"), ("original", 0, "🤡"), ("plateforme", 0, "📺"),
+             ("habitude", 0, "🤳"), ("influenceuse", 0, "💅"), ("vendre", 0, "💼")]
+# zooms « punch-in » sur les phrases qui comptent
+Z_INTRO = [("abuse", 0, 1.3), ("couilles", 0, 1.5), ("montrer", 0, 1.6), ("ultra", 0, 1.2), ("vendre", 0, 1.4), ("plateforme", 0, 1.2)]
 
 OUTPUTS = {
     "01_reel_intro_jour1": dict(format="9:16", title="JOUR 1/7", segments=R_INTRO, broll=BR_COMMON,
-                                full=[SEVEN, MERDE], emoji=EMO_INTRO),
+                                full=[SEVEN], emoji=EMO_INTRO, zoom=Z_INTRO),
     "02_reel_betisier": dict(format="9:16", title="BÊTISIER", segments=R_BETISIER,
                              broll=[("test", 1, 1.6, ("type", 0, [("TEST", "xb", 230, "red"), ("1, 2… 1, 2", "it", 84, "fg")])),
+                                    ("appellerais", 0, 1.6, B("brain", 1, [("RÉFLÉCHIS", "xb", 170, "red")], (0.5, 0.3))),
                                     ("mot", 0, 1.6, ("type", 0, [("[MOT", "xb", 170, "fg"), ("INTROUVABLE]", "xb", 120, "red")])),
                                     ("huit", 0, 1.6, ("type", 1, [("8 ?", "xb", 260, "red"), ("(c'est 7)", "it", 90, "fg")]))],
                              full=[("8", 0, 1.4, 0, [("8", "xb", 520, "red"), ("(encore)", "it", 90, "fg")]), MERDE],
-                             emoji=[("première", 0, "😅"), ("boutons", 0, "🫣"), ("mot", 0, "🤔")]),
+                             emoji=[("test", 0, "🎤"), ("première", 0, "😅"), ("boutons", 0, "🫣"), ("cassée", 0, "🤕"),
+                                    ("oublie", 0, "🧠"), ("mot", 0, "🤔"), ("huit", 0, "🤦"), ("joues", 0, "🤬")],
+                             zoom=[("première", 0, 1.3), ("boutons", 0, 1.3), ("oublie", 0, 1.4), ("alors", 0, 1.4)]),
     "03_reel_pourquoi_je_me_lance": dict(format="9:16", title="POURQUOI JE ME LANCE", segments=R_POURQUOI,
-                                         broll=[("réflexion", 0, 1.8, ("type", 0, [("DES MOIS DE", "it", 72, "fg"), ("RÉFLEXION", "xb", 160, "red")]))]
-                                         + [b for b in BR_COMMON if b[0] in ("l'eau", "n'importe", "prestation")],
+                                         broll=[("réflexion", 0, 1.8, B("brain", 0, [("DES MOIS DE", "it", 72, "fg"), ("RÉFLEXION", "xb", 160, "red")], (0.5, 0.3)))]
+                                         + [b for b in BR_COMMON if b[0] in ("l'eau", "filmer", "n'importe", "téléphone", "influenceuse", "prestation")],
                                          full=[("oser", 0, 1.5, 1, [("OSER", "xb", 300, "red")])],
-                                         emoji=[("réflexion", 0, "🤔"), ("couilles", 0, "🥚"), ("vendre", 0, "💼")]),
+                                         emoji=[("temps", 0, "⏳"), ("réflexion", 0, "🧠"), ("couilles", 0, "🥚"), ("monde", 0, "🙅"),
+                                                ("caméra", 0, "🎥"), ("suis", 0, "🙋"), ("vendre", 0, "💼")],
+                                         zoom=[("putain", 0, 1.3), ("couilles", 0, 1.5), ("montrer", 0, 1.6), ("suis", 0, 1.2), ("vendre", 0, 1.4)]),
     "04_video_longue": dict(format="16:9", title="JOUR 1/7", segments=LONG,
-                            broll=BR_COMMON + [("smartphone", 0, 1.8, B("scroll", 1, [("SMARTPHONE", "xb", 150, "red")])),
+                            broll=BR_COMMON + [("smartphone", 0, 1.8, B("phone", 1, [("SMARTPHONE", "xb", 150, "red")])),
                                                ("audience", 0, 1.8, B("crowd", 1, [("UNE", "it", 80, "fg"), ("AUDIENCE", "xb", 160, "red")])),
-                                               ("services", 0, 1.8, B("editing", 0, [("MES", "it", 80, "fg"), ("SERVICES", "xb", 160, "red")]))],
+                                               ("scène", 0, 1.6, B("camera", 1, [("EN SCÈNE", "xb", 160, "red")], (0.5, 0.35))),
+                                               ("services", 0, 1.8, B("editing", 0, [("MES", "it", 80, "fg"), ("SERVICES", "xb", 160, "red")])),
+                                               ("appellerai", 0, 1.6, B("brain", 1, [("RÉFLÉCHIS", "xb", 170, "red")], (0.5, 0.3)))],
                             full=[("test", 1, 1.5, 0, [("TEST", "xb", 230, "red"), ("1, 2… 1, 2", "it", 84, "fg")]), SEVEN, MERDE],
-                            emoji=EMO_INTRO + [("première", 0, "😅"), ("oser", 0, "💪")]),
+                            emoji=EMO_INTRO + [("première", 0, "😅"), ("possible", 0, "🤯"), ("réseaux", 0, "📲"), ("présenter", 0, "👋"),
+                                               ("oser", 0, "💪"), ("choisir", 0, "👉"), ("oublié", 0, "🧠")],
+                            zoom=Z_INTRO + [("moment", 0, 1.4), ("oser", 0, 1.4), ("choisir", 0, 1.4)]),
 }
