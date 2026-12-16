@@ -60,7 +60,7 @@ R_BETISIER = [(1, 0.85, 7.3), (1, 11.8, 15.6),                              # te
               (6, 16.4, 21.6, "raw")] + CHUTE
 R_POURQUOI = [(5, 16.5, 23.65, "raw")] + POURQUOI + [(4, 86.2, 93.95)] + PRESTA
 LONG = (
-    [(1, 0.85, 7.3), (1, 11.8, 15.6)]                                                     # cold open : test micro
+    [(1, 0.85, 7.3), (5, 6.55, 11.2)]                                                     # cold open : test micro + hook boomer
     + [(4, 0.0, 7.9), (4, 8.55, 13.6), (4, 13.8, 18.6), (4, 25.3, 29.9), (4, 30.0, 35.3)]  # « nous y sommes »
     + [(3, 5.75, 12.55), (3, 14.15, 20.42), (3, 22.55, 24.65)]                           # 27 ans à scroller
     + [(4, 37.23, 39.58, "raw"), (4, 43.58, 45.06, "raw"), (4, 47.6, 53.85), (4, 55.45, 62.6)]  # présentation
@@ -104,8 +104,8 @@ OUTPUTS = {
                                     ("mot", 0, 1.6, ("type", 0, [("[MOT", "xb", 170, "fg"), ("INTROUVABLE]", "xb", 120, "red")])),
                                     ("huit", 0, 1.6, ("type", 1, [("8 ?", "xb", 260, "red"), ("(c'est 7)", "it", 90, "fg")]))],
                              full=[("8", 0, 1.4, 0, [("8", "xb", 520, "red"), ("(encore)", "it", 90, "fg")]), MERDE],
-                             emoji=[("test", 0, "🎤"), ("première", 0, "😅"), ("boutons", 0, "🫣"), ("cassée", 0, "🤕"),
-                                    ("oublie", 0, "🧠"), ("mot", 0, "🤔"), ("huit", 0, "🤦"), ("joues", 0, "🤬")],
+                             emoji=[("test", 0, "🎤"), ("première", 0, "😅"), ("boutons", 0, "🫣"), ("gueule", 1, "🤕"),
+                                    ("oublie", 0, "🧠"), ("mot", 0, "🤔"), ("huit", 0, "🤦"), ("putain", 1, "🤬")],
                              zoom=[("première", 0, 1.3), ("boutons", 0, 1.3), ("oublie", 0, 1.4), ("alors", 0, 1.4)]),
     "03_reel_pourquoi_je_me_lance": dict(format="9:16", title="POURQUOI JE ME LANCE", segments=R_POURQUOI,
                                          broll=[("réflexion", 0, 1.8, B("brain", 0, [("DES MOIS DE", "it", 72, "fg"), ("RÉFLEXION", "xb", 160, "red")], (0.5, 0.3)))]
@@ -119,9 +119,9 @@ OUTPUTS = {
                                                ("audience", 0, 1.8, B("crowd", 1, [("UNE", "it", 80, "fg"), ("AUDIENCE", "xb", 160, "red")])),
                                                ("scène", 0, 1.6, B("camera", 1, [("EN SCÈNE", "xb", 160, "red")], (0.5, 0.35))),
                                                ("services", 0, 1.8, B("editing", 0, [("MES", "it", 80, "fg"), ("SERVICES", "xb", 160, "red")])),
-                                               ("appellerai", 0, 1.6, B("brain", 1, [("RÉFLÉCHIS", "xb", 170, "red")], (0.5, 0.3)))],
+                                               ("appellerais", 0, 1.6, B("brain", 1, [("RÉFLÉCHIS", "xb", 170, "red")], (0.5, 0.3)))],
                             full=[("test", 1, 1.5, 0, [("TEST", "xb", 230, "red"), ("1, 2… 1, 2", "it", 84, "fg")]), SEVEN, MERDE],
-                            emoji=EMO_INTRO + [("première", 0, "😅"), ("possible", 0, "🤯"), ("réseaux", 0, "📲"), ("présenter", 0, "👋"),
-                                               ("oser", 0, "💪"), ("choisir", 0, "👉"), ("oublié", 0, "🧠")],
+                            emoji=EMO_INTRO + [("possible", 0, "🤯"), ("réseaux", 0, "📲"), ("présenter", 0, "👋"),
+                                               ("oser", 0, "💪"), ("choisir", 0, "👉"), ("oublie", 0, "🧠")],
                             zoom=Z_INTRO + [("moment", 0, 1.4), ("oser", 0, 1.4), ("choisir", 0, 1.4)]),
 }
