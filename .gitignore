@@ -19,3 +19,6 @@ dist/
 
 # Préférences locales du logiciel (dossier/thème mémorisés)
 .trier_documents.json
+
+# Rendus vidéo (lourds)
+exports/
