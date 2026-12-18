@@ -10,7 +10,7 @@ from mediapipe.tasks.python import vision
 
 FPS = 10
 W, H = 360, 640
-MODEL = os.environ.get("FACE_MODEL", "/tmp/claude-0/s/077611155985/scratchpad/models/face_landmarker.task")
+MODEL = os.environ.get("FACE_MODEL", "/opt/montage/face_landmarker.task")
 
 
 def frames(path):
