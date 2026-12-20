@@ -326,20 +326,29 @@ def build(P, name, spec):
     run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{out}/list.txt", "-vn", "-ac", "1", "-ar", "16000", vo])
     allw = realign(allw, vo, out, seg_bounds)
 
-    def find(trig, nth):
-        hits = [x for x in allw if norm(x[2]) == trig or (len(trig) > 3 and (norm(x[2]).endswith(trig) or norm(x[2]).startswith(trig)))]
-        return hits[nth][0] if len(hits) > nth else None
+    ART = {"un", "une", "le", "la", "les", "l", "des", "de", "du", "d", "mon", "ma", "mes", "ton", "ta", "se", "me", "à", "au", "ce", "cet", "cette", "sur", "en"}
+
+    def find(trig, nth, anchor=False):
+        idx = [i for i, x in enumerate(allw) if norm(x[2]) == trig or (len(trig) > 3 and (norm(x[2]).endswith(trig) or norm(x[2]).startswith(trig)))]
+        if len(idx) <= nth: return None
+        i = idx[nth]
+        if anchor:  # un habillage arrive sur le groupe de mots (« un ENTRETIEN », « mon TÉLÉPHONE »), pas au milieu
+            while i > 0 and norm(allw[i - 1][2]).rstrip("'") in ART and allw[i][0] - allw[i - 1][0] < 0.5 and allw[i - 1][3] == allw[i][3]:
+                i -= 1
+        return allw[i][0]
 
     # 2. habillages
     sfx = make_sfx(P.WORK); events = []  # (start, end, kind, data)
     for k, (trig, nth, dur, dark, lines) in enumerate(spec.get("full", [])):
         st = find(trig, nth)
         if st is None: print("!! introuvable", trig); continue
-        events.append([max(0, st - 0.04), min(T, st - 0.04 + dur), "full", (dark, lines)])
+        events.append([max(0, st - 0.08), min(T, st - 0.08 + dur), "full", (dark, lines)])
     for k, (trig, nth, dur, what) in enumerate(spec.get("broll", [])):
-        st = find(trig, nth)
+        st = find(trig, nth, anchor=True)
         if st is None: print("!! introuvable", trig); continue
-        events.append([max(0, st - 0.12), min(T, st - 0.12 + dur), "card", what])
+        # la carte doit être DÉJÀ posée quand le mot sort : son pop dure ~0.12 s, on anticipe de 0.22 s
+        lead = 0.22 if V or what[0] == "type" else 0.10
+        events.append([max(0, st - lead), min(T, st - lead + dur), "card", what])
     events.sort(key=lambda e: e[0])
     for i in range(len(events) - 1):
         if events[i][1] > events[i + 1][0]: events[i][1] = events[i + 1][0]
@@ -348,7 +357,7 @@ def build(P, name, spec):
     for trig, nth, ch in spec.get("emoji", []):
         st = find(trig, nth)
         if st is None: print("!! introuvable", trig); continue
-        emojis.append((st, min(T, st + 1.3), ch))
+        emojis.append((max(0, st - 0.10), min(T, st + 1.2), ch))
 
     zooms = []
     for trig, nth, dur in spec.get("zoom", []):
@@ -379,7 +388,7 @@ def build(P, name, spec):
                 run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-i", data[1], "-t", f"{d:.3f}", "-vf",
                      f"scale=2400:1350:force_original_aspect_ratio=increase,crop=2400:1350,zoompan=z='1+0.08*on/{nfr}':d=1:s=1920x1080:fps={FPS},format=yuv420p",
                      "-c:v", "libx264", "-crf", "16", "-preset", "fast", clip])
-            overlays.append((clip, st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st - 0.22, 0.28))
+            overlays.append((clip, st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st - 0.15, 0.28))
         else:
             cw, ch = (760, 500) if V else (620, 410)
             fx, fy = data[2] if len(data) > 2 and isinstance(data[2], tuple) else (0.5, 0.45)
@@ -399,7 +408,7 @@ def build(P, name, spec):
             if V: x, y = (W - mw) // 2, 330 - mh // 2   # au-dessus des yeux, sous le titre
             else:
                 x = (400 - mw // 2) if side % 2 == 0 else (1520 - mw // 2); y = 430 - mh // 2; side += 1
-            overlays.append((mov, st, en, x, y, False)); audio_fx.append((sfx["whoosh"], st - 0.22, 0.28))
+            overlays.append((mov, st, en, x, y, False)); audio_fx.append((sfx["whoosh"], st - 0.12, 0.28))
     for k, (st, en, ch) in enumerate(emojis):
         size = 170 if V else 130
         mov, C = emoji_mov(f"{out}/emoji_{k}", ch, size, en - st)
