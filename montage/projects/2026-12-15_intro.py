@@ -198,3 +198,27 @@ OUTPUTS = {
         broll=without(BR_COMMON, "boomer", "léo", "monteur", "l'eau", "n'importe", "prestation"),
         collage=tint([C_BOOMER, C_LEO, L_POURQUOI, C_EAU, L_NIMPORTE, L_PRESTA], 0.15), emoji=_EMO, zoom=_Z),
 }
+
+
+# ======================= TEST D : version cohérente (retour de Léo du 22/12) =======================
+# Règle : une image SEULEMENT quand la phrase montre quelque chose de concret (un boomer, des jumelles, un téléphone,
+# un plongeon, une influenceuse, un logiciel de montage). Sur les idées abstraites (« n'importe qui peut le faire »,
+# « pourquoi je fais ça ») : on reste sur Léo, avec au plus un zoom.
+# Dérush resserré : « Exactement » parasite du début retiré, « me voici enfin derrière la caméra » retiré (3e fois),
+# « justement… aussi… peut y arriver » retirés, second « au-delà de ça » retiré.
+R_PRES_D = ([(5, 7.2, 11.2)]                                                  # Est-ce que ça se voit que je suis un boomer…
+            + [(3, 5.75, 12.55), (3, 14.15, 20.02)]                           # 27 ans observateur / 10 ans à scroller à foison
+            + [(4, 37.23, 39.58, "raw"), (4, 43.58, 45.06, "raw")]            # Léo, 27 ans, monteur depuis octobre
+            + [(3, 25.7, 31.4), (3, 32.68, 34.0, "raw"), (3, 34.22, 35.95)]   # pourquoi / se jeter à l'eau / pas à la portée de tout le monde. Ce que je cherche avant tout,
+            + [(3, 38.0, 40.5), (3, 41.75, 43.85), (3, 44.7, 46.45)]          # c'est à montrer | que n'importe qui | peut se filmer derrière la caméra
+            + [(9, 1.0, 5.85), (9, 7.40, 9.19)]                               # pas que des stories dont j'ai l'habitude de poster tous les jours
+            + PRESTA)                                                         # parce qu'au-delà de … l'influenceuse, au-delà de ça, j'ai des prestations à vendre (le 2e « au-delà » garde la phrase clé intelligible)
+
+D_LEO = ("léo", 0, 2.6, dict(subject=("live",), label=[("LÉO", 150, "fg"), ("27 ANS · MONTEUR VIDÉO", 76, "red")], seed=5, print=0.5))
+D_PRESTA = ("prestations", 0, 2.6, dict(subject=PHOTO("editor"), label=[("MONTAGE", 120, "fg"), ("VIDÉO", 150, "red")], seed=41, print=0.5))
+OUTPUTS["TEST_D_coherent"] = dict(
+    format="9:16", segments=R_PRES_D,
+    broll=[b for b in BR_COMMON if b[0] in ("observateur", "scroller")],
+    collage=tint([C_BOOMER, C_EAU, C_INFLU], 0.5) + [D_LEO, D_PRESTA],
+    emoji=[("boomer", 0, "👴"), ("observateur", 0, "👀"), ("habitude", 0, "🤳")],
+    zoom=[("abuse", 0, 1.3), ("pourquoi", 0, 1.2), ("couilles", 0, 1.5), ("montrer", 0, 1.4)])
