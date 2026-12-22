@@ -99,6 +99,24 @@ BR_COMMON = [
     ("influenceuse", 0, 1.6, B("influencer", 0, [("INFLUENCEUSE", "xb", 140, "red")], (0.35, 0.3))),
     ("prestation", 0, 1.8, B("handshake", 0, [("UNE", "it", 80, "fg"), ("PRESTATION", "xb", 150, "red"), ("À VENDRE", "xb", 130, "fg")])),
 ]
+# --- motion paper collage (façon Valeknoraje) : réservé aux idées clés, la voix continue dessous ---
+def CUT(n, kind="human"): return ("cut", f"{BROLL}/{n}.mp4", kind)
+def PHOTO(n): return ("photo", f"{BROLL}/{n}.mp4")
+C_BOOMER = ("boomer", 0, 1.8, dict(subject=CUT("boomer"), label=[("OK", 110, "fg"), ("BOOMER", 170, "red")], seed=3))
+C_LEO = ("léo", 0, 2.4, dict(subject=("live",), label=[("LÉO", 150, "fg"), ("27 ANS · MONTEUR", 80, "red")], seed=5))
+C_EAU = ("l'eau", 0, 1.8, dict(subject=CUT("dive"), motion="fall", label=[("SE JETER", 100, "fg"), ("À L'EAU", 150, "red")], seed=7))
+C_SEVEN = ("7", 0, 2.0, dict(bigtext=("7", "fg"), label=[("JOURS", 150, "red")], seed=9))
+C_CROWD = ("n'importe", 0, 2.0, dict(subject=PHOTO("crowd"), label=[("N'IMPORTE", 100, "fg"), ("QUI", 170, "red")], label_rot=3, seed=15))
+C_PRESTA = ("prestation", 0, 1.8, dict(subject=PHOTO("handshake"), label=[("UNE PRESTATION", 90, "fg"), ("À VENDRE", 140, "red")], seed=11))
+C_OSER = ("oser", 0, 1.5, dict(bigtext=("OSER", "fg"), seed=13))
+C_TEST = ("test", 1, 1.6, dict(subject=("live",), label=[("TEST", 150, "red"), ("1, 2… 1, 2", 80, "fg")], seed=17))
+C_HUIT = ("8", 0, 1.4, dict(bigtext=("8", "fg"), label=[("(ENCORE)", 110, "red")], seed=19))
+
+
+def without(lst, *trigs):
+    return [x for x in lst if x[0] not in trigs]
+
+
 # emojis : toujours le SENS de la phrase (réfléchir -> cerveau, scroller -> téléphone, etc.)
 EMO_INTRO = [("boomer", 0, "👴"), ("observateur", 0, "👀"), ("octobre", 0, "🍂"), ("couilles", 0, "🥚"), ("monde", 0, "🙅"),
              ("caméra", 2, "🎥"), ("vidéaste", 0, "🎬"), ("original", 0, "🤡"), ("plateforme", 0, "📺"),
@@ -107,31 +125,31 @@ EMO_INTRO = [("boomer", 0, "👴"), ("observateur", 0, "👀"), ("octobre", 0, "
 Z_INTRO = [("abuse", 0, 1.3), ("couilles", 0, 1.5), ("montrer", 0, 1.6), ("ultra", 0, 1.2), ("vendre", 0, 1.4), ("plateforme", 0, 1.2)]
 
 OUTPUTS = {
-    "01_reel_intro_jour1": dict(format="9:16", title="JOUR 1/7", segments=R_INTRO, broll=BR_COMMON,
-                                full=[SEVEN], emoji=EMO_INTRO, zoom=Z_INTRO, cta="JOUR 2/7 DEMAIN · ABONNE-TOI"),
+    "01_reel_intro_jour1": dict(format="9:16", title="JOUR 1/7", segments=R_INTRO, broll=without(BR_COMMON, "boomer", "léo", "l'eau", "monteur"),
+                                collage=[C_BOOMER, C_LEO, C_EAU, C_SEVEN], full=[], emoji=EMO_INTRO, zoom=Z_INTRO, cta="JOUR 2/7 DEMAIN · ABONNE-TOI"),
     "02_reel_betisier": dict(format="9:16", title="BÊTISIER", segments=R_BETISIER,
-                             broll=[("test", 1, 1.6, ("type", 0, [("TEST", "xb", 230, "red"), ("1, 2… 1, 2", "it", 84, "fg")])),
-                                    ("appellerais", 0, 1.6, B("brain", 1, [("RÉFLÉCHIS", "xb", 170, "red")], (0.5, 0.3))),
+                             collage=[C_TEST, C_HUIT],
+                             broll=[("appellerais", 0, 1.6, B("brain", 1, [("RÉFLÉCHIS", "xb", 170, "red")], (0.5, 0.3))),
                                     ("mot", 0, 1.6, ("type", 0, [("[MOT", "xb", 170, "fg"), ("INTROUVABLE]", "xb", 120, "red")])),
                                     ("8", 1, 1.6, ("type", 1, [("8 ?", "xb", 260, "red"), ("(c'est 7)", "it", 90, "fg")]))],
-                             full=[("8", 0, 1.4, 0, [("8", "xb", 520, "red"), ("(encore)", "it", 90, "fg")]), MERDE],
+                             full=[MERDE],
                              emoji=[("test", 0, "🎤"), ("première", 0, "😅"), ("boutons", 0, "🫣"), ("gueule", 1, "🤕"),
                                     ("oublié", 0, "🧠"), ("mot", 0, "🤔"), ("8", 1, "🤦"), ("putain", 1, "🤬")],
                              zoom=[("première", 0, 1.3), ("boutons", 0, 1.3), ("oublié", 0, 1.4), ("alors", 0, 1.4)]),
     "03_reel_pourquoi_je_me_lance": dict(format="9:16", title="POURQUOI JE ME LANCE", segments=R_POURQUOI,
                                          broll=[("réflexion", 0, 1.8, B("brain", 0, [("DES MOIS DE", "it", 72, "fg"), ("RÉFLEXION", "xb", 160, "red")], (0.5, 0.3)))]
-                                         + [b for b in BR_COMMON if b[0] in ("l'eau", "filmer", "n'importe", "téléphone", "influenceuse", "prestation")],
-                                         full=[("oser", 0, 1.5, 1, [("OSER", "xb", 300, "red")])], cta="LA SUITE DEMAIN · ABONNE-TOI",
+                                         + [b for b in BR_COMMON if b[0] in ("filmer", "téléphone", "influenceuse", "prestation")],
+                                         collage=[C_EAU, C_CROWD, C_OSER], full=[], cta="LA SUITE DEMAIN · ABONNE-TOI",
                                          emoji=[("temps", 0, "⏳"), ("réflexion", 0, "🧠"), ("couilles", 0, "🥚"), ("monde", 0, "🙅"),
                                                 ("caméra", 0, "🎥"), ("suis", 0, "🙋"), ("vendre", 0, "💼")],
                                          zoom=[("putain", 0, 1.3), ("couilles", 0, 1.5), ("montrer", 0, 1.6), ("suis", 0, 1.2), ("vendre", 0, 1.4)]),
-    "04_video_longue": dict(format="16:9", title="JOUR 1/7", segments=LONG,
-                            broll=BR_COMMON + [("smartphone", 0, 1.8, B("phone", 1, [("SMARTPHONE", "xb", 150, "red")])),
+    "04_video_longue": dict(format="16:9", title="JOUR 1/7", segments=LONG, collage=[C_BOOMER, C_LEO, C_EAU, C_CROWD, C_SEVEN, C_OSER, C_PRESTA],
+                            broll=without(BR_COMMON, "boomer", "léo", "l'eau", "n'importe", "prestation", "monteur") + [("smartphone", 0, 1.8, B("phone", 1, [("SMARTPHONE", "xb", 150, "red")])),
                                                ("audience", 0, 1.8, B("crowd", 1, [("UNE", "it", 80, "fg"), ("AUDIENCE", "xb", 160, "red")])),
                                                ("scène", 0, 1.6, B("camera", 1, [("EN SCÈNE", "xb", 160, "red")], (0.5, 0.35))),
                                                ("services", 0, 1.8, B("editing", 0, [("MES", "it", 80, "fg"), ("SERVICES", "xb", 160, "red")])),
                                                ("appellerais", 0, 1.6, B("brain", 1, [("RÉFLÉCHIS", "xb", 170, "red")], (0.5, 0.3)))],
-                            full=[("test", 1, 1.5, 0, [("TEST", "xb", 230, "red"), ("1, 2… 1, 2", "it", 84, "fg")]), SEVEN, ("partie", 0, 1.3, 1, [("BÊTISIER", "xb", 210, "red"), ("(désolé)", "it", 80, "fg")]), MERDE],
+                            full=[("test", 1, 1.5, 0, [("TEST", "xb", 230, "red"), ("1, 2… 1, 2", "it", 84, "fg")]), ("partie", 0, 1.3, 1, [("BÊTISIER", "xb", 210, "red"), ("(désolé)", "it", 80, "fg")]), MERDE],
                             emoji=EMO_INTRO + [("possible", 0, "🤯"), ("réseaux", 0, "📲"), ("présenter", 0, "👋"),
                                                ("oser", 0, "💪"), ("choisir", 0, "👉"), ("oublié", 0, "🧠")],
                             zoom=Z_INTRO + [("moment", 0, 1.4), ("oser", 0, 1.4), ("choisir", 0, 1.4)]),

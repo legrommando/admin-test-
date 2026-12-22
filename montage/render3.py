@@ -366,6 +366,10 @@ def build(P, name, spec):
         # la carte doit être DÉJÀ posée quand le mot sort : son pop dure ~0.12 s, on anticipe de 0.22 s
         lead = 0.22 if V or what[0] == "type" else 0.10
         events.append([max(0, st - lead), min(T, st - lead + dur), "card", what])
+    for k, (trig, nth, dur, cs) in enumerate(spec.get("collage", [])):
+        st = find(trig, nth, anchor=True)
+        if st is None: print("!! introuvable (collage)", trig); continue
+        events.append([max(0, st - 0.12), min(T, st - 0.12 + dur), "collage", cs])
     events.sort(key=lambda e: e[0])
     for i in range(len(events) - 1):
         if events[i][1] > events[i + 1][0]: events[i][1] = events[i + 1][0]
@@ -381,14 +385,20 @@ def build(P, name, spec):
         st = find(trig, nth)
         if st is None: print("!! introuvable (zoom)", trig); continue
         zooms.append((max(0, st - 0.05), min(T, st - 0.05 + dur)))
-    zooms = [z for z in zooms if not any(e[2] == "full" and e[0] < z[1] and z[0] < e[1] for e in events)]
+    zooms = [z for z in zooms if not any(e[2] in ("full", "collage") and e[0] < z[1] and z[0] < e[1] for e in events)]
 
     overlays = []  # (path, start, end, x, y, still)
     audio_fx = []  # (path, start, vol)
     side = 0
     for k, (st, en, kind, data) in enumerate(events):
         d = en - st
-        if kind == "full":
+        if kind == "collage":
+            from collage import collage_clip, paper_sfx
+            if "paper" not in sfx: sfx["paper"] = paper_sfx(f"{P.WORK}/sfx_paper.wav")
+            clip = f"{out}/collage_{k}.mp4"
+            collage_clip(clip, W, H, d, data, ANTON, FPS, live_src=(f"{out}/list.txt", st), workdir=f"{out}/collage_{k}_w")
+            overlays.append((clip, st, en, 0, 0, False)); audio_fx.append((sfx["paper"], st, 0.5)); audio_fx.append((sfx["whoosh"], st - 0.18, 0.22))
+        elif kind == "full":
             dark, lines = data
             img = type_card(W, H, dark, lines, center_y=int(H * (0.40 if V else 0.42)), scale=1.0 if V else 0.62)
             p = f"{out}/full_{k}.png"; img.save(p)
@@ -471,6 +481,7 @@ def build(P, name, spec):
         for j in range(len(g)):
             s = g[j][0] - LEAD; e = (g[j + 1][0] - LEAD) if j + 1 < len(g) else end - LEAD
             if e - s < 0.04: continue
+            paper = any(ev[2] == "collage" and ev[0] <= s + 0.02 < ev[1] and (ev[3].get("subject") or ("",))[0] != "live" for ev in events)  # sur Léo détouré : sous-titres blancs habituels
 
             def tok(i, glow=False):
                 vis = i <= j; isk = i in keyi
@@ -478,12 +489,15 @@ def build(P, name, spec):
                     if isk and vis: return f"{{\\1a&HFF&\\3a&H30&\\4a&HFF&\\bord14\\blur16\\3c&H2323E2&}}{words[i]}"
                     return f"{{\\alpha&HFF&}}{words[i]}"
                 col = "&H2323E2&" if isk else "&HFFFFFF&"
+                if paper: col = "&H2D28C8&" if isk else "&H171A1D&"   # sur le papier crème : encre noire, mot clé rouge, sans contour
                 return f"{{\\alpha&H{'00' if vis else 'FF'}&\\c{col}}}{words[i]}"
             for glow in (False, True):
                 top = " ".join(tok(i, glow) for i in top_i)
                 bot = " ".join(tok(i, glow) for i in bot_i)
                 txt = (f"{{\\fs{small}}}{top}\\N" if top_i else "") + f"{{\\fs{big}}}{bot}"
+                if paper: txt = "{\\bord0\\shad0}" + txt
                 pop = "\\fscx80\\fscy80\\t(0,90,\\fscx100\\fscy100)" if j == 0 else ""
+                if glow and paper: continue
                 if glow and not any(i in keyi and i <= j for i in range(len(g))): continue
                 ass.append(f"Dialogue: {1 if glow else 2},{ts(s)},{ts(e)},Cap,,0,0,0,,{{{pos}{pop}}}{txt}")
     open(f"{out}/subs.ass", "w").write("\n".join(ass) + "\n")
