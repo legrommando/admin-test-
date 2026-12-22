@@ -17,8 +17,8 @@ FPS = 30
 LEAD = 0.05  # le sous-titre apparaît 50 ms avant le mot (perçu comme synchro)
 RED = (226, 35, 35); BLACK = (15, 15, 15); WHITE = (245, 245, 245); GREY = (120, 115, 110)
 # Chaîne voix : coupe la boue (150/320 Hz), présence (2,8 kHz), air (>6,5 kHz), excitateur, de-esser, double compression, limiteur
-VOICE = ("highpass=f=90,lowpass=f=16000,equalizer=f=320:t=q:w=1.0:g=-4,equalizer=f=150:t=q:w=1.0:g=-4,"
-         "equalizer=f=700:t=q:w=1.2:g=1.5,equalizer=f=2800:t=q:w=1.2:g=2,highshelf=f=6500:g=12,"
+VOICE = ("highpass=f=100,lowpass=f=16000,equalizer=f=320:t=q:w=1.0:g=-6.5,equalizer=f=160:t=q:w=1.0:g=-4,"
+         "equalizer=f=700:t=q:w=1.2:g=1,equalizer=f=1600:t=q:w=1.0:g=2.5,equalizer=f=3200:t=q:w=1.0:g=3.5,highshelf=f=6500:g=12,"
          "aexciter=amount=2:drive=5:freq=4500:ceil=14000,deesser=i=0.5,"
          "acompressor=threshold=-20dB:ratio=4:attack=1:release=50:knee=4,"
          "acompressor=threshold=-32dB:ratio=3:attack=12:release=200:makeup=8,alimiter=limit=0.89:attack=2:release=40")
@@ -292,7 +292,7 @@ def build(P, name, spec):
     for i, (n, a, b, gi) in enumerate(segs):
         d = b - a; p = f"{out}/s{i:03d}.mkv"; parts.append(p)
         z = 1.0 if gi % 2 == 0 else 1.12
-        vf = (f"scale={int(1080 * z)}:{int(1920 * z)}:flags=lanczos,crop=1080:1920:(iw-1080)/2:(ih-1920)/2.6,"
+        vf = (f"scale={int(1080 * z)}:{int(1920 * z)}:flags=lanczos,crop=1080:1920:(iw-1080)/2:(ih-1920)/2.6,unsharp=5:5:0.55:3:3:0,"
               "eq=contrast=1.07:saturation=1.1:gamma=0.97,colortemperature=temperature=5800:mix=0.5,"
               f"setpts=(PTS-STARTPTS)/{SPEED},fps={FPS},trim=duration=__ND__,setpts=PTS-STARTPTS,format=yuv420p")
         nd = round(d / SPEED * FPS) / FPS          # durée exacte, multiple d'une image -> zéro dérive A/V
@@ -307,6 +307,9 @@ def build(P, name, spec):
         ws_ = [[max(ws, a), min(we, b), w] for ws, we, w in merge_tokens(src_words(n)) if (a - 0.08 <= ws or (ws + we) / 2 >= a) and ws < b - 0.04]
         for ws, we, w in ws_:
             w = FIX.get(w, w)
+            if w and re.fullmatch(r"[?!.,…]+", w.strip()):
+                if allw: allw[-1][2] += w.strip()
+                continue
             if w: allw.append([t0 + (ws - a) / SPEED, t0 + (we - a) / SPEED, w, i, gi])
         t0 += nd
     T = t0
@@ -430,10 +433,12 @@ def build(P, name, spec):
     ass = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "WrapStyle: 2", "", "[V4+ Styles]",
            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
            f"Style: Cap,Anton,{big},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,3,4,1,0,0,0,1",
-           f"Style: Tag,Anton,{60 if V else 44},&H00FFFFFF,&H00FFFFFF,&H002323E2,&H002323E2,0,0,0,0,100,100,2,0,3,16,0,8,0,0,{150 if V else 50},1",
+           f"Style: Tag,Anton,{78 if V else 48},&H00FFFFFF,&H00FFFFFF,&H002323E2,&H002323E2,0,0,0,0,100,100,2,0,3,16,0,8,0,0,{150 if V else 50},1",
            "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     if spec.get("title"):
         ass.append(f"Dialogue: 3,{ts(0.05)},{ts(2.6)},Tag,,0,0,0,,{{\\fad(100,250)}}{spec['title']}")
+    if spec.get("cta"):
+        ass.append(f"Dialogue: 3,{ts(max(0, T - 2.6))},{ts(T)},Tag,,0,0,0,,{{\\fad(150,0)}}{spec['cta']}")
 
     def on_full(t):
         return any(e[2] == "full" and e[0] <= t < e[1] for e in events)
@@ -524,7 +529,8 @@ def build(P, name, spec):
     ins += ["-i", final_a]
     final = f"{P.OUT}/{name}.mp4"; os.makedirs(P.OUT, exist_ok=True)
     run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "[vout]", "-map", f"{len(overlays) + 1}:a",
-         "-t", f"{T:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-r", str(FPS),
+         "-t", f"{T:.3f}", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-profile:v", "high", "-level", "4.2", "-maxrate", "14M", "-bufsize", "28M",
+         "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-r", str(FPS),
          "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", final])
     print(f"{name}: {T:.1f}s, {len(events)} habillages, {len(emojis)} emojis, {len(zooms)} zooms -> {final}", flush=True)
 
