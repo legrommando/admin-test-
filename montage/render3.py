@@ -281,12 +281,14 @@ def build(P, name, spec):
         return [(ws, we, w) for s in TR[str(n)] for ws, we, w in s["w"]]
 
     # 1. segments (calage + accélération)
-    segs = []
+    segs = []; raw_first = set(); item_first = set()   # 1er sous-segment de chaque coupe (et des coupes "raw", bornes exactes)
     for item in spec["segments"]:
         n, a, b = item[:3]; raw = len(item) > 3 and item[3] == "raw"
         if not raw: a, b = snapper.snap(n, a, b, src_words(n))
         gi = len({g for *_, g in segs})
-        for x, y in snapper.split_pauses(n, a, b):
+        for k, (x, y) in enumerate(snapper.split_pauses(n, a, b)):
+            if k == 0: item_first.add(len(segs))
+            if raw and k == 0: raw_first.add(len(segs))
             segs.append((n, x, y, gi))
     parts = []; allw = []; t0 = 0.0
     for i, (n, a, b, gi) in enumerate(segs):
@@ -304,7 +306,13 @@ def build(P, name, spec):
                  "-ar", "48000", "-ac", "2", "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-c:a", "pcm_s16le", p])
         # mots (fusion des apostrophes)
         # un mot appartient au segment où il COMMENCE (tokens fusionnés d'abord : c + 'est -> c'est)
-        ws_ = [[max(ws, a), min(we, b), w] for ws, we, w in merge_tokens(src_words(n)) if (a - 0.08 <= ws or (ws + we) / 2 >= a) and ws < b - 0.04]
+        # chaque mot va dans UN seul sous-segment : celui où il commence (les coupes internes d'une pause se
+        # recollent bord à bord ; seule la 1re coupe d'un passage tolère un mot commencé un peu avant)
+        if i in item_first:
+            ok = lambda ws, we: (a - (0.02 if i in raw_first else 0.08) <= ws or we - a > 0.3)
+        else:
+            lo = segs[i - 1][2] - 0.04; ok = lambda ws, we, lo=lo: ws >= lo
+        ws_ = [[max(ws, a), min(we, b), w] for ws, we, w in merge_tokens(src_words(n)) if ok(ws, we) and ws < b - 0.04]
         for ws, we, w in ws_:
             w = FIX.get(w, w)
             if w and re.fullmatch(r"[?!.,…]+", w.strip()):
@@ -319,7 +327,13 @@ def build(P, name, spec):
         for i in range(len(allw) - L + 1):
             if all(norm(allw[i + j][2]) == pat[j] for j in range(L)):
                 for j in range(L): allw[i + j][2] = rep[j]
-    allw = [x for x in allw if x[2]]
+    # un remplacement peut contenir plusieurs mots séparés par « | » (mots que Whisper a avalés)
+    exp = []
+    for x in allw:
+        if "|" not in x[2]: exp.append(x); continue
+        pp = x[2].split("|"); d = (x[1] - x[0]) / len(pp)
+        for j, w in enumerate(pp): exp.append([x[0] + j * d, x[0] + (j + 1) * d, w, *x[3:]])
+    allw = [x for x in exp if x[2]]
     open(f"{out}/list.txt", "w").write("".join(f"file '{p}'\n" for p in parts))
     # 1b. recalage des mots sur l'audio réellement monté (re-transcription + attaques)
     seg_bounds = []; acc = 0.0
@@ -435,10 +449,11 @@ def build(P, name, spec):
            f"Style: Cap,Anton,{big},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,3,4,1,0,0,0,1",
            f"Style: Tag,Anton,{78 if V else 48},&H00FFFFFF,&H00FFFFFF,&H002323E2,&H002323E2,0,0,0,0,100,100,2,0,3,16,0,8,0,0,{150 if V else 50},1",
            "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
+    tagpos = "{\\an8\\pos(540,1290)}" if V else ""   # 9:16 : sur la poitrine, libre (pas sous les cartes B-roll ni l'interface Insta)
     if spec.get("title"):
-        ass.append(f"Dialogue: 3,{ts(0.05)},{ts(2.6)},Tag,,0,0,0,,{{\\fad(100,250)}}{spec['title']}")
+        ass.append(f"Dialogue: 3,{ts(0.05)},{ts(2.6)},Tag,,0,0,0,,{{\\fad(100,250)}}{tagpos}{spec['title']}")
     if spec.get("cta"):
-        ass.append(f"Dialogue: 3,{ts(max(0, T - 2.6))},{ts(T)},Tag,,0,0,0,,{{\\fad(150,0)}}{spec['cta']}")
+        ass.append(f"Dialogue: 3,{ts(max(0, T - 2.6))},{ts(T)},Tag,,0,0,0,,{{\\fad(150,0)}}{tagpos}{spec['cta']}")
 
     def on_full(t):
         return any(e[2] == "full" and e[0] <= t < e[1] for e in events)

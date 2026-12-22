@@ -25,6 +25,12 @@ FIX_SEQ = [
     (("schtars",), ("boutons",)),
     (("parce", "que", "au", "delà"), ("parce", "qu'au-delà", "", "")),
     (("au", "delà"), ("au-delà", "")),
+    (("foison", "à"), ("foison", "")),
+    (("test", "exactement"), ("test.", "")),
+    (("gueule", "cassée"), ("gueule", "cassée. Bref,")),
+    (("jours", "petits"), ("jours.", "Voilà,|ça|va|être|des|petits")),
+    (("jours", "des", "petits"), ("jours.", "Voilà,|ça|va|être|des", "petits")),
+    (("j'ai", "oublié", "le", "mot"), ("putain, j'ai", "oublié", "le", "mot…")),
     (("à", "le", "mettre"), ("à", "me", "mettre")),
     (("pas", "la", "portée"), ("pas", "à la", "portée")),
     (("donc", "vais", "me"), ("donc", "je vais", "me")),
@@ -47,33 +53,33 @@ MERDE = ("merde", -1, 9, 1, [("MERDE.", "xb", 220, "red")])
 
 # Dérush v4 : phrases complètes, pauses internes resserrées automatiquement par le moteur.
 POURQUOI = [(3, 25.7, 31.4), (3, 32.68, 34.0, "raw"), (3, 34.22, 46.45)]   # se jeter à l'eau / n'importe qui peut le faire
-SEPT_JOURS = [(6, 47.03, 49.1, "raw"), (6, 50.8, 55.35), (6, 58.14, 63.75, "raw"), (3, 68.3, 72.95)]  # 7 jours, entretien, ultra original
+SEPT_JOURS = [(6, 47.03, 49.1, "raw"), (6, 53.36, 55.35, "raw"), (6, 58.14, 63.75, "raw"), (3, 68.3, 72.95)]  # 7 jours, entretien, ultra original
 PRESTA = [(9, 28.0, 35.7)]                                                  # au-delà de l'influenceuse : des prestations à vendre
 CHUTE = [(8, 0.0, 5.28, "raw")]                                             # « Et oui je vais poster pendant… Merde »
 
 R_INTRO = ([(5, 6.55, 11.2)]                                                # hook boomer
-           + [(3, 5.75, 12.55), (3, 14.15, 20.10), (3, 22.55, 24.65)]      # 27 ans à scroller
+           + [(3, 5.75, 12.55), (3, 14.15, 20.18), (3, 22.55, 24.65)]      # 27 ans à scroller
            + [(4, 37.23, 39.58, "raw"), (4, 43.58, 45.06, "raw")]          # Léo, 27 ans, monteur depuis octobre
            + POURQUOI + SEPT_JOURS
            + [(9, 1.0, 5.85), (9, 7.40, 9.19)]                            # « pas que des stories [de merde] dont… » (coupé à la demande)
            + PRESTA)                                                       # fin sur « une prestation à vendre » (chute « merde » retirée)
 R_BETISIER = [(1, 0.85, 7.3), (1, 11.8, 15.6),                              # test micro, « ma première fois »
-              (6, 4.45, 10.6, "raw"),                                       # les boutons
-              (2, 18.3, 22.4),                                             # le mot introuvable
-              (3, 50.66, 55.5),                                              # « je m'en suis huit… c'est 7 »
+              (6, 4.45, 11.97, "raw"),                                       # les boutons
+              (2, 18.36, 22.4, "raw"),                                             # le mot introuvable
+              (3, 50.92, 55.5, "raw"),                                              # « je m'en suis huit… c'est 7 »
               (4, 70.6, 75.32),                                              # « j'allais montrer 8 »
               (6, 16.4, 21.6, "raw")] + CHUTE
 R_POURQUOI = [(5, 16.5, 23.65, "raw")] + POURQUOI + [(4, 86.2, 93.95)] + PRESTA
 LONG = (
     [(1, 0.85, 7.3), (5, 6.55, 11.2)]                                                     # cold open : test micro + hook boomer
     + [(4, 0.0, 7.9), (4, 8.55, 13.78), (4, 13.8, 18.6), (4, 25.3, 29.9), (4, 30.0, 35.3)]  # « nous y sommes »
-    + [(3, 5.75, 12.55), (3, 14.15, 20.10), (3, 22.55, 24.65)]                           # 27 ans à scroller
+    + [(3, 5.75, 12.55), (3, 14.15, 20.18), (3, 22.55, 24.65)]                           # 27 ans à scroller
     + [(4, 37.23, 39.58, "raw"), (4, 43.58, 45.06, "raw"), (4, 47.6, 52.95), (4, 56.02, 62.6)]  # présentation
     + POURQUOI + [(4, 78.0, 81.48), (4, 82.48, 93.95)]                                                       # pourquoi + oser
     + SEPT_JOURS
     + [(9, 1.0, 21.98)] + PRESTA                                                           # pas que des stories, me choisir
     + [(4, 96.68, 100.8)]                                                                  # « on se retrouve »
-    + [(3, 50.66, 55.5), (4, 70.6, 75.32), (2, 18.3, 22.4)] + CHUTE                        # bêtisier final
+    + [(3, 50.92, 55.5, "raw"), (4, 70.6, 75.32), (2, 18.36, 22.4, "raw")] + CHUTE                        # bêtisier final
 )
 
 BR_COMMON = [
