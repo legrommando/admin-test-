@@ -22,6 +22,7 @@ VOICE = ("highpass=f=100,lowpass=f=16000,equalizer=f=320:t=q:w=1.0:g=-6.5,equali
          "aexciter=amount=2:drive=5:freq=4500:ceil=14000,deesser=i=0.5,"
          "acompressor=threshold=-20dB:ratio=4:attack=1:release=50:knee=4,"
          "acompressor=threshold=-32dB:ratio=3:attack=12:release=200:makeup=8,alimiter=limit=0.89:attack=2:release=40")
+DENOISE = "/opt/montage/sh.rnnn"
 STOP = set("le la les un une des de du d' à au aux et ou que qu' qui je j' me m' ma mes mon tu te ton ta tes il elle on nous vous ils "
            "ce c' ça se s' sa son ses en y pour par sur dans avec pas ne n' plus est sont va vais être bah ben bon voilà donc "
            "si l' mais comme aussi peu".split())
@@ -505,7 +506,7 @@ def build(P, name, spec):
     # 4. audio : voix traitée + bruitages, normalisation -14 LUFS en 2 passes
     # nettoyage : respirations / bruits ENTRE les mots atténués de 18 dB. Double sécurité : on ne touche
     # jamais une trame dont l'énergie ressemble à de la parole (au cas où un mot serait mal horodaté).
-    gate = f"{out}/gate.wav"; sr = 48000; floor = 10 ** (-18 / 20)
+    gate = f"{out}/gate.wav"; sr = 48000; floor = 10 ** (-24 / 20)
     import wave
     with wave.open(vo) as wf: x = np.frombuffer(wf.readframes(wf.getnframes()), "<i2").astype(np.float32) / 32768
     nf = len(x) // 160; db = 20 * np.log10(np.sqrt((x[:nf * 160].reshape(nf, 160) ** 2).mean(1)) + 1e-9)
@@ -520,13 +521,32 @@ def build(P, name, spec):
     k_ = np.hanning(int(0.03 * sr)); env = np.convolve(env, k_ / k_.sum(), mode="same").astype(np.float32)
     with wave.open(gate, "wb") as wf:
         wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr); wf.writeframes((np.clip(env, 0, 1) * 32767).astype("<i2").tobytes())
+    # « meubler » : là où le bruit est atténué, on glisse le silence naturel de la pièce (pris dans les rushs),
+    # pour qu'aucune coupe ne tombe dans un trou numérique. Boucle avec fondus de 120 ms.
+    vo48 = f"{out}/voice48k.wav"
+    run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{out}/list.txt", "-vn", "-ac", "1", "-ar", "48000", vo48])
+    with wave.open(vo48) as wf: y = np.frombuffer(wf.readframes(wf.getnframes()), "<i2").astype(np.float32) / 32768
+    win = int(0.6 * sr); hop = int(0.05 * sr)
+    rms = [np.sqrt((y[i:i + win] ** 2).mean()) for i in range(0, max(1, len(y) - win), hop)]
+    i0 = int(np.argmin(rms)) * hop; tone = y[i0:i0 + win].copy(); xf = int(0.12 * sr)
+    fade = np.linspace(0, 1, xf, dtype=np.float32); bed = np.zeros(len(env), np.float32); pos = 0
+    while pos < len(bed):
+        seg = tone.copy(); seg[:xf] *= fade; seg[-xf:] *= fade[::-1]
+        L = min(len(seg), len(bed) - pos); bed[pos:pos + L] += seg[:L]; pos += win - xf
+    fill = bed * (1 - np.clip(env, 0, 1)) * 0.9
+    fillp = f"{out}/roomtone_fill.wav"
+    with wave.open(fillp, "wb") as wf:
+        wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr); wf.writeframes((np.clip(fill, -1, 1) * 32767).astype("<i2").tobytes())
     mix = f"{out}/mix.wav"
-    ins = ["-f", "concat", "-safe", "0", "-i", f"{out}/list.txt", "-i", gate]
+    ins = ["-f", "concat", "-safe", "0", "-i", f"{out}/list.txt", "-i", gate, "-i", fillp]
+    # nettoyage : anti-clics (bouche, chocs), débruiteur de voix léger (RNNoise, mélangé à 70 % pour garder le naturel)
+    clean = "adeclick=w=55:o=75," + (f"arnndn=m={DENOISE}:mix=0.7," if os.path.exists(DENOISE) else "")
     fc = [f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo[g];[0:a]aformat=sample_rates=48000:channel_layouts=stereo[a0];"
-          f"[a0][g]amultiply,{VOICE}[v]"]; labels = ["[v]"]
+          f"[2:a]aformat=sample_rates=48000:channel_layouts=stereo[rt];"
+          f"[a0][g]amultiply[ag];[ag][rt]amix=inputs=2:normalize=0:duration=first,{clean}{VOICE}[v]"]; labels = ["[v]"]
     for k, (p, st, vol) in enumerate(audio_fx):
         ins += ["-i", p]; dl = int(max(0, st) * 1000)
-        fc.append(f"[{k + 2}:a]volume={vol},adelay={dl}|{dl}[f{k}]"); labels.append(f"[f{k}]")
+        fc.append(f"[{k + 3}:a]volume={vol},adelay={dl}|{dl}[f{k}]"); labels.append(f"[f{k}]")
     fc.append("".join(labels) + f"amix=inputs={len(labels)}:normalize=0:duration=first[m]")
     run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", ";".join(fc), "-map", "[m]", "-vn", "-ar", "48000", "-t", f"{T:.3f}", mix])
     meas = subprocess.run(["ffmpeg", "-hide_banner", "-i", mix, "-af", "loudnorm=I=-14:TP=-1.5:LRA=9:print_format=json", "-f", "null", "-"],

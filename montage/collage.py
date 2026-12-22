@@ -47,9 +47,16 @@ def rough_circle(size, color, seed=0):
     return Image.fromarray(a)
 
 
-def printed(rgba):
-    """Couleurs « imprimées » : désaturées, contrastées, chaudes, grain."""
+def printed(rgba, amt=1.0):
+    """Couleurs « imprimées » : désaturées, contrastées, chaudes, grain. amt 0 = couleurs naturelles (grain léger seul), 1 = imprimé plein."""
     a = rgba.getchannel("A")
+    if amt < 1.0:
+        nat = np.array(rgba.convert("RGB"), np.float32)
+        full = np.array(printed(rgba, 1.0).convert("RGB"), np.float32)
+        mix = nat * (1 - amt) + full * amt
+        mix += np.random.default_rng(2).normal(0, 3, mix.shape[:2])[..., None] * (1 - amt)
+        out = Image.fromarray(mix.clip(0, 255).astype(np.uint8)).convert("RGBA"); out.putalpha(a)
+        return out
     rgb = ImageEnhance.Contrast(ImageEnhance.Color(rgba.convert("RGB")).enhance(0.6)).enhance(1.2)
     rgb = ImageOps.posterize(rgb, 5)
     arr = np.array(rgb, np.float32) * np.array([1.04, 1.0, 0.9], np.float32)
@@ -81,9 +88,9 @@ def paper_cut(rgba, border=8, seed=0):
     return drop_shadow(layer)
 
 
-def polaroid(rgb, w, h, seed=0):
+def polaroid(rgb, w, h, seed=0, pa=1.0):
     rng = random.Random(seed)
-    ph = printed(ImageOps.fit(rgb.convert("RGB"), (w, h), Image.LANCZOS).convert("RGBA"))
+    ph = printed(ImageOps.fit(rgb.convert("RGB"), (w, h), Image.LANCZOS).convert("RGBA"), pa)
     b, bb = int(w * 0.045), int(w * 0.15)
     card = Image.new("RGBA", (w + 2 * b, h + b + bb), PAPER + (255,)); card.alpha_composite(ph, (b, b))
     tape = Image.new("RGBA", (int(w * 0.32), int(w * 0.09)), (238, 228, 198, 175)).rotate(rng.choice([-6, 5]), expand=True, resample=Image.BICUBIC)
@@ -189,14 +196,14 @@ def collage_clip(out_mp4, W, H, dur, spec, font_path, fps=30, live_src=None, wor
     """live_src = (list.txt du montage, début en s) pour le mode « live »."""
     V = H > W; seed = spec.get("seed", 0); rng = random.Random(seed)
     work = workdir or (out_mp4 + "_w"); os.makedirs(work, exist_ok=True)
-    subj = spec.get("subject"); live = bool(subj and subj[0] == "live")
+    subj = spec.get("subject"); live = bool(subj and subj[0] == "live"); pa = spec.get("print", 1.0)
     dfps = 24 if live else DRAW_FPS                       # Léo parle : 24 i/s pour la synchro labiale
     nd = max(2, int(round(dur * dfps)))
     bg = paper_bg(W, H, seed)
     sun = rough_circle(int(W * 0.74) if V else int(H * 0.80), RED, seed) if spec.get("sun", True) else None
     sun_c = (W // 2, int(H * 0.355)) if V else (int(W * 0.34), int(H * 0.47))
     # zone sujet (9:16 : au-dessus des sous-titres, qui occupent ~950-1250 px)
-    maxw, maxh = (W * 0.86, H * 0.35) if V else (W * 0.44, H * 0.80)
+    maxw, maxh = (W * 0.86, H * 0.325) if V else (W * 0.44, H * 0.80)
     frames = []
     if subj:
         if subj[0] == "live":
@@ -208,19 +215,19 @@ def collage_clip(out_mp4, W, H, dur, spec, font_path, fps=30, live_src=None, wor
             raw = [Image.open(f"{d}/{f}").convert("RGB") for f in sorted(os.listdir(d))]
             cut = union_crop(person_cut(raw))
             maxw, maxh = (W * 0.92, H * 0.62) if V else (W * 0.46, H * 0.92)
-            frames = [paper_cut(printed(fit(c, maxw, maxh)), 9, seed) for c in cut]
+            frames = [paper_cut(printed(fit(c, maxw, maxh), pa), 9, seed) for c in cut]
         elif subj[0] == "cut":
             raw = video_frames(subj[1], spec.get("ss", 0.5), dur, DRAW_FPS, f"{work}/src")
             cut = main_crop(rembg_cut(raw, subj[2]))
             # taille constante d'une image à l'autre : on cale sur la hauteur médiane du sujet
             hs = sorted(c.height for c in cut); ws = sorted(c.width for c in cut)
             sc = min(maxw / ws[len(ws) // 2], maxh / hs[len(hs) // 2])
-            frames = [paper_cut(printed(c.resize((max(1, int(c.width * sc)), max(1, int(c.height * sc))), Image.LANCZOS)), 8, seed) for c in cut]
+            frames = [paper_cut(printed(c.resize((max(1, int(c.width * sc)), max(1, int(c.height * sc))), Image.LANCZOS), pa), 8, seed) for c in cut]
         elif subj[0] == "photo":
             raw = video_frames(subj[1], spec.get("ss", 0.5), dur, DRAW_FPS, f"{work}/src", 900)
-            pw, ph = (int(W * 0.76), int(W * 0.76 * 0.78)) if V else (int(H * 0.62), int(H * 0.62 * 0.75))
+            pw, ph = (int(W * 0.62), int(W * 0.62 * 0.80)) if V else (int(H * 0.62), int(H * 0.62 * 0.75))
             fx = spec.get("focus", (0.5, 0.45))
-            frames = [polaroid(ImageOps.fit(r, (pw, ph), Image.LANCZOS, centering=fx), pw, ph, seed) for r in raw]
+            frames = [polaroid(ImageOps.fit(r, (pw, ph), Image.LANCZOS, centering=fx), pw, ph, seed, pa) for r in raw]
     label = None
     if spec.get("label"):
         lines = [(t, int(sz * (0.74 if V and not big_first(spec) else 1.0)), c) for t, sz, c in spec["label"]]
@@ -255,10 +262,10 @@ def collage_clip(out_mp4, W, H, dur, spec, font_path, fps=30, live_src=None, wor
                 sf = sf.rotate(jr + (spec.get("tilt", 0)), expand=True, resample=Image.BICUBIC)
                 if V:
                     bx = (W - sf.width) // 2
-                    by = H - sf.height + 20 if live else (int(H * 0.30 - sf.height / 2) if subj[0] == "photo" else int(H * 0.54) - sf.height)
+                    by = H - sf.height + 20 if live else (int(H * 0.365 - sf.height / 2) if subj[0] == "photo" else int(H * 0.54) - sf.height)
                 else:
                     bx = int(sun_c[0] - sf.width / 2); by = H - sf.height + 20 if live else int(H * 0.50 - sf.height / 2)
-                if motion == "up": ox, oy = 0, int((1 - p) * H * 0.55)
+                if motion == "up": ox, oy = 0, int((1 - p) * H * (0.18 if live else 0.55))
                 elif motion == "fall": ox, oy = 0, int(-(1 - p) * H * 0.55)
                 else: ox, oy = int((1 - p) * W * 0.8), 0
                 fr.alpha_composite(sf, (bx + ox + jx, by + oy + jy))
@@ -268,7 +275,7 @@ def collage_clip(out_mp4, W, H, dur, spec, font_path, fps=30, live_src=None, wor
                 lb = label.resize((max(2, int(label.width * ls)), max(2, int(label.height * ls))), Image.BICUBIC).rotate(spec.get("label_rot", -3) + jr * 0.4, expand=True, resample=Image.BICUBIC)
                 if V:
                     lx = (W - lb.width) // 2
-                    ly = (int(H * 0.50) - lb.height // 2) if big is not None else (int(H * 0.30) + int(W * 0.76 * 0.78) // 2 + 20 if subj and subj[0] == "photo" else 100)
+                    ly = (int(H * 0.50) - lb.height // 2) if big is not None else 70
                 else: lx, ly = int(W * 0.73 - lb.width / 2), int(H * 0.42 - lb.height / 2)
                 fr.alpha_composite(lb, (lx + jx // 2, max(0, ly + jy // 2)))
         if subj and subj[0] == "cut": draw_label(); draw_subject()   # le sujet découpé passe DEVANT l'étiquette (tête jamais cachée)

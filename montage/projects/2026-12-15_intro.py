@@ -124,7 +124,7 @@ EMO_INTRO = [("boomer", 0, "👴"), ("observateur", 0, "👀"), ("octobre", 0, "
 # zooms « punch-in » sur les phrases qui comptent
 Z_INTRO = [("abuse", 0, 1.3), ("couilles", 0, 1.5), ("montrer", 0, 1.6), ("ultra", 0, 1.2), ("vendre", 0, 1.4), ("plateforme", 0, 1.2)]
 
-OUTPUTS = {
+OUTPUTS_V7 = {
     "01_reel_intro_jour1": dict(format="9:16", title="JOUR 1/7", segments=R_INTRO, broll=without(BR_COMMON, "boomer", "léo", "l'eau", "monteur"),
                                 collage=[C_BOOMER, C_LEO, C_EAU, C_SEVEN], full=[], emoji=EMO_INTRO, zoom=Z_INTRO, cta="JOUR 2/7 DEMAIN · ABONNE-TOI"),
     "02_reel_betisier": dict(format="9:16", title="BÊTISIER", segments=R_BETISIER,
@@ -153,4 +153,48 @@ OUTPUTS = {
                             emoji=EMO_INTRO + [("possible", 0, "🤯"), ("réseaux", 0, "📲"), ("présenter", 0, "👋"),
                                                ("oser", 0, "💪"), ("choisir", 0, "👉"), ("oublié", 0, "🧠")],
                             zoom=Z_INTRO + [("moment", 0, 1.4), ("oser", 0, 1.4), ("choisir", 0, 1.4)]),
+}
+
+
+# ======================= TESTS DE STYLE (déc. 2026) : plus de concept « 7 jours », le reel présente Léo =======================
+# Structure : accroche boomer -> 27 ans à scroller -> Léo, monteur -> pourquoi (se jeter à l'eau, n'importe qui) -> pas que des stories -> prestations
+R_PRESENTATION = ([(5, 6.55, 11.2)] + [(3, 5.75, 12.55), (3, 14.15, 20.18), (3, 22.55, 24.65)]
+                  + [(4, 37.23, 39.58, "raw"), (4, 43.58, 45.06, "raw")] + POURQUOI
+                  + [(9, 1.0, 5.85), (9, 7.40, 9.19)] + PRESTA)
+
+
+def tint(scenes, amt):
+    """Applique un dosage imprimé (1) / naturel (0) à une liste de scènes collage."""
+    return [(a, b, c, dict(d, print=amt)) for a, b, c, d in scenes]
+
+
+C_OBS = ("observateur", 0, 1.8, dict(subject=PHOTO("binoculars"), label=[("27 ANS", 110, "fg"), ("À OBSERVER", 130, "red")], label_rot=2, seed=21))
+C_SCROLL = ("scroller", 0, 2.0, dict(subject=CUT("phone", "obj"), motion="left", label=[("10 ANS", 110, "fg"), ("À SCROLLER", 140, "red")], seed=23))
+C_CAM = ("caméra", 1, 1.6, dict(subject=PHOTO("tripod"), label=[("ENFIN", 90, "fg"), ("DERRIÈRE LA CAMÉRA", 110, "red")], seed=25))
+C_STORIES = ("stories", 0, 1.8, dict(subject=PHOTO("selfie"), label=[("PAS QUE DES", 90, "fg"), ("STORIES", 150, "red")], label_rot=3, seed=27))
+C_INFLU = ("influenceuse", 0, 1.6, dict(subject=CUT("influencer"), label=[("L'INFLUENCEUSE", 120, "red")], seed=29))
+C_PRESTA_END = ("prestation", 0, 2.6, dict(subject=PHOTO("handshake"), label=[("DES PRESTATIONS", 100, "fg"), ("À VENDRE", 150, "red")], seed=11))
+# style C : Léo détouré sur le papier, qui parle
+L_POURQUOI = ("pourquoi", 0, 2.2, dict(subject=("live",), label=[("POURQUOI", 120, "fg"), ("JE FAIS ÇA ?", 120, "red")], seed=31))
+L_NIMPORTE = ("n'importe", 0, 2.6, dict(subject=("live",), label=[("N'IMPORTE QUI", 110, "fg"), ("PEUT LE FAIRE", 120, "red")], seed=33))
+L_PRESTA = ("prestation", 0, 2.6, dict(subject=("live",), label=[("J'AI DES PRESTATIONS", 90, "fg"), ("À VENDRE", 150, "red")], seed=35))
+
+_EMO = [e for e in EMO_INTRO if e[0] not in ("original", "plateforme", "vidéaste")]
+_Z = [z for z in Z_INTRO if z[0] not in ("ultra", "plateforme")]
+_ALL_C = ("boomer", "observateur", "scroller", "caméra", "léo", "monteur", "l'eau", "n'importe", "stories", "influenceuse", "prestation", "téléphone")
+
+OUTPUTS = {
+    # A : collage partout, couleurs imprimées (le plus proche de Valek)
+    "TEST_A_collage_total": dict(format="9:16", segments=R_PRESENTATION,
+        broll=[b for b in BR_COMMON if b[0] in ("filmer",)],
+        collage=tint([C_BOOMER, C_OBS, C_SCROLL, C_CAM, C_LEO, C_EAU, C_CROWD, C_STORIES, C_INFLU, C_PRESTA_END], 1.0),
+        emoji=[e for e in _EMO if e[0] in ("couilles", "monde", "habitude", "vendre")], zoom=_Z),
+    # B : hybride — collage sur les idées clés, cartes flottantes sur le reste, mélange imprimé / naturel
+    "TEST_B_hybride": dict(format="9:16", segments=R_PRESENTATION,
+        broll=without(BR_COMMON, *[c for c in _ALL_C if c in ("boomer", "léo", "monteur", "l'eau", "n'importe", "influenceuse", "prestation")]),
+        collage=tint([C_BOOMER, C_LEO, C_EAU, C_CROWD, C_INFLU, C_PRESTA_END], 0.5), emoji=_EMO, zoom=_Z),
+    # C : Léo détouré sur le papier aux moments forts, couleurs naturelles
+    "TEST_C_toi_sur_papier": dict(format="9:16", segments=R_PRESENTATION,
+        broll=without(BR_COMMON, "boomer", "léo", "monteur", "l'eau", "n'importe", "prestation"),
+        collage=tint([C_BOOMER, C_LEO, L_POURQUOI, C_EAU, L_NIMPORTE, L_PRESTA], 0.15), emoji=_EMO, zoom=_Z),
 }
