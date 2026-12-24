@@ -356,6 +356,18 @@ def build(P, name, spec):
                 continue
             if w: allw.append([t0 + (ws - a) / SPEED, t0 + (we - a) / SPEED, w, i, gi])
         t0 += nd
+    tail = spec.get("tail", 0)
+    if tail:   # fin muette : Léo reste à l'image le temps de lire l'appel à l'action (son remplacé par l'ambiance)
+        n, a, b, gi = segs[-1]; z = 1.0 if gi % 2 == 0 else 1.12; nd = round(tail * FPS) / FPS
+        p = f"{out}/tail_{n}_{b:.2f}_{nd:.2f}_{gi % 2}.mkv"; parts.append(p)
+        if not os.path.exists(p):
+            vf = (f"scale={int(1080 * z)}:{int(1920 * z)}:flags=lanczos,crop=1080:1920:(iw-1080)/2:(ih-1920)/2.6,unsharp=5:5:0.55:3:3:0,"
+                  "eq=contrast=1.07:saturation=1.1:gamma=0.97,colortemperature=temperature=5800:mix=0.5,"
+                  f"setpts=(PTS-STARTPTS)/{SPEED},fps={FPS},trim=duration={nd:.6f},setpts=PTS-STARTPTS,format=yuv420p")
+            run(["ffmpeg", "-v", "error", "-y", "-ss", f"{b:.3f}", "-i", P.SOURCES[n], "-t", f"{nd * SPEED + 0.2:.3f}", "-vf", vf,
+                 "-af", f"volume=0,apad,atrim=duration={nd:.6f},asetpts=PTS-STARTPTS",
+                 "-ar", "48000", "-ac", "2", "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-c:a", "pcm_s16le", p])
+        t0 += nd
     T = t0
     # corrections en contexte (séquences de mots) définies dans le projet
     for pat, rep in getattr(P, "FIX_SEQ", []):
@@ -539,7 +551,9 @@ def build(P, name, spec):
     if spec.get("title"):
         ass.append(f"Dialogue: 3,{ts(0.05)},{ts(2.6)},Tag,,0,0,0,,{{\\fad(100,250)}}{tagpos}{spec['title']}")
     if spec.get("cta"):
-        ass.append(f"Dialogue: 3,{ts(max(0, T - 2.6))},{ts(T)},Tag,,0,0,0,,{{\\fad(150,0)}}{tagpos}{spec['cta']}")
+        c0 = find(spec["cta_trig"], 0) if spec.get("cta_trig") else None
+        c0 = c0 - 0.1 if c0 is not None else max(0, T - 2.6)
+        ass.append(f"Dialogue: 3,{ts(c0)},{ts(T)},Tag,,0,0,0,,{{\\fad(150,0)}}{tagpos}{spec['cta']}")
 
     def on_full(t):
         return any(e[2] == "full" and e[0] <= t < e[1] for e in events)

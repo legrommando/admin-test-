@@ -14,6 +14,7 @@ FIX = {"gague,": "gag,", "prétation": "des prestations", "prétations": "presta
        "réseau.": "réseaux.", "aller": "allez", "Gourmand,": "", "remis": "Rémi", "J'ai": "J'ai", "sept": "7", "huit": "8", "zgeig,": "gag,", "Evidemment": "Évidemment"}
 # corrections en contexte : (mots normalisés) -> (texte affiché), même longueur ; "" supprime le mot
 FIX_SEQ = [
+    (("suis", "un", "un", "énorme"), ("suis", "", "un", "énorme")),   # « un boomer, » coupé (26/12)
     (("de", "tout", "le", "ce", "que"), ("de", "tout", "le|monde.", "Ce", "que")),   # « monde » mal horodaté par Whisper (dérush 25/12)
     (("sur", "réseau"), ("sur", "les réseaux")),
     (("toutes", "elles"), ("toutes", "celles")),
@@ -233,8 +234,7 @@ OUTPUTS["TEST_E_sombre"] = dict(
     format="9:16", segments=R_PRES_D, grade="dark", caps="box", broll_full=True,
     broll=[("observateur", 0, 1.4, B("binoculars", 0, [])), ("scroller", 0, 1.4, B("scroll", 0, [])),
            ("l'eau", 0, 1.4, B("dive", 0, [])), ("stories", 0, 1.4, B("selfie", 0, [])), ("influenceuse", 0, 1.4, B("influencer", 0, [], (0.35, 0.3)))],
-    fx=[("boomer", 0, 0.9, "bigword", dict(text="BOOMER")),
-        ("boomer", 1, 0.8, "echo", dict(text="BOOMER")),
+    fx=[("boomer", 0, 1.0, "echo", dict(text="BOOMER")),
         ("27", 0, 1.6, "counter", dict(**{"from": 0, "to": 27, "label": "ANNÉES"})),
         ("10", 0, 0.9, "counter", dict(**{"from": 0, "to": 10, "label": "ANNÉES À SCROLLER"})),
         ("léo", 0, 0.6, "streak", {}),
@@ -246,7 +246,7 @@ OUTPUTS["TEST_E_sombre"] = dict(
         ("téléphone", 0, 0.9, "call", dict(name="NOUVEAU CLIENT")),
         ("tout", 0, 1.2, "bigword", dict(text="TOUT\nLE MONDE")),
         ("n'importe", 0, 1.3, "bigword", dict(text="N'IMPORTE\nQUI")),
-        ("prestations", 0, 2.4, "checklist", dict(title="MES PRESTATIONS", items=["MONTAGE VIDÉO", "SOUS-TITRES", "B-ROLL & MOTION", "MIXAGE AUDIO"], done="DISPO"))],
+        ("prestations", 0, 2.8, "checklist", dict(title="MES PRESTATIONS", items=["MONTAGE VIDÉO", "SOUS-TITRES", "B-ROLL & MOTION", "MIXAGE AUDIO"], done="DISPO"))],
     zoom=[("abuse", 0, 1.3), ("montrer", 0, 1.4)])
 
 
@@ -255,12 +255,12 @@ OUTPUTS["TEST_E_sombre"] = dict(
 # appel à l'action en DM sur la phrase « j'ai des prestations à vendre ».
 HOOK = "À 27 ANS, JE ME LANCE"
 CTA = "ÉCRIS « MONTAGE » EN DM"
-CHECK = ("prestations", 0, 2.4, "checklist", dict(title="MES PRESTATIONS", items=["MONTAGE VIDÉO", "SOUS-TITRES", "B-ROLL & MOTION", "MIXAGE AUDIO"], done="DISPO"))
+CHECK = ("prestations", 0, 2.8, "checklist", dict(title="MES PRESTATIONS", items=["MONTAGE VIDÉO", "SOUS-TITRES", "B-ROLL & MOTION", "MIXAGE AUDIO"], done="DISPO"))
 
 # F : naturel et punchy (Le Raptor / VK) + les meilleurs effets motion, en couleurs
 OUTPUTS["TEST_F_punchy"] = dict(
     format="9:16", segments=R_PRES_D, title=HOOK, cta=CTA,
-    broll=[b for b in BR_COMMON if b[0] in ("observateur", "scroller")] + [("l'eau", 0, 1.4, B("dive", 0, [])), ("stories", 0, 1.4, B("selfie", 0, [])), ("influenceuse", 0, 1.3, B("influencer", 0, [], (0.35, 0.3)))],
+    broll=[b for b in BR_COMMON if b[0] in ("observateur", "scroller")] + [("l'eau", 0, 1.4, B("dive", 0, [])), ("influenceuse", 0, 1.3, B("influencer", 0, [], (0.35, 0.3)))],
     fx=[("boomer", 0, 1.0, "bigword", dict(text="BOOMER", color="red")),
         ("27", 0, 1.5, "counter", dict(**{"from": 0, "to": 27, "label": "ANNÉES"})),
         ("léo", 0, 0.30, "glitch", {}),
@@ -301,7 +301,13 @@ CUTS = [(3, 5.55, 6.50),    # caméra ? [voilà] après avoir
         (9, 2.96, 3.40),    # cette chaîne, [euh] il n'y aura
         (9, 4.52, 5.04),    # pas que [euh] des stories
         (9, 5.66, 5.90),    # stories [euh]
-        (9, 9.14, 11.00)]   # tous les jours [en fait, parce que, euh]
+        (9, 9.14, 11.00),   # tous les jours [en fait, parce que, euh]
+        # répétitions (26/12)
+        (5, 8.31, 8.84, "x"),    # je suis [un boomer,] un énorme boomer
+        (9, 8.56, 8.77, "x"),    # poster [un peu] tous les jours
+        (9, 32.80, 34.38, "x"),  # faire l'influenceuse, [au-delà de ça,] j'ai des prestations
+        (9, 27.90, 28.72),       # tous les jours [en fait.] parce qu'au-delà
+        (9, 35.45, 36.30)]       # à vendre. [souffle]
 
 
 # I : épuré (Le Raptor pur) — sous-titres, punch-ins, emojis, 4 B-roll concrets, accroche + CTA. Aucun effet motion.
@@ -310,3 +316,12 @@ OUTPUTS["TEST_I_epure"] = dict(
     broll=[b for b in BR_COMMON if b[0] in ("observateur", "scroller")] + [("l'eau", 0, 1.4, B("dive", 0, [])), ("influenceuse", 0, 1.3, B("influencer", 0, [], (0.35, 0.3)))],
     emoji=[("boomer", 0, "👴"), ("couilles", 0, "💪"), ("chaîne", 0, "🎬"), ("vendre", 0, "💸")],
     zoom=[("énorme", 0, 1.0), ("abuse", 0, 1.3), ("pourquoi", 0, 1.2), ("montrer", 0, 1.4)])
+
+
+# J : F en sous-titres karaoké en bandeau (réf. Red Sun), mais en couleurs naturelles
+OUTPUTS["TEST_J_karaoke_couleur"] = dict(OUTPUTS["TEST_F_punchy"], caps="box")
+
+
+# fins des tests (26/12) : CTA sur « prestations » + 1,2 s de fin muette pour le lire
+for _k in ("TEST_F_punchy", "TEST_G_sombre", "TEST_H_papier_motion", "TEST_I_epure", "TEST_J_karaoke_couleur"):
+    OUTPUTS[_k] = dict(OUTPUTS[_k], cta_trig="prestations", tail=1.2)
