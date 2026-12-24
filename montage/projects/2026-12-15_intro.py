@@ -14,6 +14,7 @@ FIX = {"gague,": "gag,", "prétation": "des prestations", "prétations": "presta
        "réseau.": "réseaux.", "aller": "allez", "Gourmand,": "", "remis": "Rémi", "J'ai": "J'ai", "sept": "7", "huit": "8", "zgeig,": "gag,", "Evidemment": "Évidemment"}
 # corrections en contexte : (mots normalisés) -> (texte affiché), même longueur ; "" supprime le mot
 FIX_SEQ = [
+    (("de", "tout", "le", "ce", "que"), ("de", "tout", "le|monde.", "Ce", "que")),   # « monde » mal horodaté par Whisper (dérush 25/12)
     (("sur", "réseau"), ("sur", "les réseaux")),
     (("toutes", "elles"), ("toutes", "celles")),
     (("ce", "que", "je", "estce", "que", "je"), ("ce", "que", "je", "fais", "et ce que", "je")),

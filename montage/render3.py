@@ -244,7 +244,8 @@ def realign(allw, wav, out, seg_bounds):
     """Les mots prévus (texte des rushs) prennent les horodatages de l'audio final ; ceux non retrouvés sont
     interpolés ; puis chaque début est recalé sur l'attaque réelle du son."""
     import difflib
-    new = asr_words(wav, f"{out}/asr_final.json")
+    import hashlib
+    new = asr_words(wav, f"{out}/asr_final_{hashlib.md5(open(wav, 'rb').read()).hexdigest()[:10]}.json")   # cache lié au contenu de l'audio
     A = [norm(x[2]) for x in allw]; Bn = [norm(x[2]) for x in new]
     sm = difflib.SequenceMatcher(None, A, Bn, autojunk=False)
     m = {}
@@ -342,8 +343,12 @@ def build(P, name, spec):
             ok = lambda ws, we: (a - (0.02 if i in raw_first else 0.08) <= ws or we - a > 0.3)
         else:
             lo = segs[i - 1][2] - 0.04; ok = lambda ws, we, lo=lo: ws >= lo
-        ws_ = [[max(ws, a), min(we, b), w] for ws, we, w in merge_tokens(src_words(n)) if ok(ws, we) and ws < b - 0.04
-               and not any(ca <= (ws + we) / 2 <= cb for ca, cb in CUTS.get(n, []))]
+        def clip_cut(ws, we, n=n):   # un mot qui commence dans une coupe et déborde après : il commence à la fin de la coupe
+            for ca, cb in CUTS.get(n, []):
+                if ca <= ws < cb < we: ws = cb
+            return ws
+        ws_ = [[max(ws, a), min(we, b), w] for ws, we, w in ((clip_cut(x, y), y, z) for x, y, z in merge_tokens(src_words(n))) if ok(ws, we) and ws < b - 0.04
+               and (we - ws < 0.02 or not any(ca - 0.06 <= ws and we <= cb + 0.06 for ca, cb in CUTS.get(n, [])))]   # durée nulle = horodatage douteux : on garde   # seuls les mots entièrement coupés disparaissent
         for ws, we, w in ws_:
             w = FIX.get(w, w)
             if w and re.fullmatch(r"[?!.,…]+", w.strip()):
@@ -367,7 +372,7 @@ def build(P, name, spec):
     allw = [x for x in exp if x[2]]
     open(f"{out}/list.txt", "w").write("".join(f"file '{p}'\n" for p in parts))
     if os.environ.get("AUDIO_ONLY"):
-        run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{out}/list.txt", "-vn", "-ar", "16000", "-ac", "1", f"{out}/check_audio.wav"]); print("audio:", f"{out}/check_audio.wav", f"{T:.1f}s"); return
+        run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{out}/list.txt", "-vn", "-ar", "16000", "-ac", "1", f"{out}/check_audio.wav"]); print("audio:", f"{out}/check_audio.wav", f"{T:.1f}s"); print("mots:", " ".join(x[2] for x in allw)); return
     # 1b. recalage des mots sur l'audio réellement monté (re-transcription + attaques)
     seg_bounds = []; acc = 0.0
     for (n, a, b, _g) in segs:
