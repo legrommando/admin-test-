@@ -5,7 +5,7 @@ description: Monter les rushs face cam de Léo en reels 9:16 et en vidéo longue
 
 # Montage des rushs de Léo
 
-Lire d'abord `montage/STYLE.md` (la charte). Le moteur est `montage/render3.py`, piloté par un fichier projet dans `montage/projects/` (modèle : `2026-12-15_intro.py`, sortie `TEST_D_coherent` = la référence validée par Léo).
+Lire d'abord `montage/STYLE.md` (la charte) et `montage/REFERENCES.md` (les chaînes et vidéos de référence que Léo a fournies : y ajouter une fiche à chaque nouvelle référence). Le moteur est `montage/render3.py`, piloté par un fichier projet dans `montage/projects/` (modèle : `2026-12-15_intro.py`, sortie `TEST_D_coherent` = la référence validée par Léo).
 
 Dans le skill importé dans Claude (hors dépôt), les mêmes fichiers sont dans `scripts/` à côté de ce SKILL.md : remplacer `montage/` par `scripts/`.
 
