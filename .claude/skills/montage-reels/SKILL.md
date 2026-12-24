@@ -56,3 +56,10 @@ Outils : ffmpeg (avec libass), polices Inter (paquet fonts-inter) et Noto Color 
 - **Collage papier** (Valeknoraje) : clé `collage`, référence `TEST_D_coherent`.
 - **Cinéma sombre** (Red Sun) : `grade="dark"`, `caps="box"`, `broll_full=True`, clé `fx` (bigword, echo, counter, streak, black, checklist). Référence `TEST_E_sombre`. Détail dans `montage/REFERENCES.md`.
 - Quand Léo envoie une référence, il veut qu'on reprenne les **éléments de montage et de motion design**, pas le fond ni la structure de la vidéo.
+
+## Dérush des parasites (leçon du 25/12)
+- Whisper **efface les « euh »** de ses transcriptions : un dérush basé sur les mots les laisse passer. Retranscrire chaque passage gardé avec `initial_prompt="Euh, alors euh, hum, bah, ben, hein, voilà, euh... Donc euh, en fait, bon."` pour les faire apparaître.
+- Chasser aussi les tics qui cassent le rythme : « bon », « voilà » de fin de phrase, « en fait », mots répétés (« c'est à… à montrer »), faux départs. Garder les tics qui font partie de l'humour de Léo (« allez, facile »).
+- Lister les coupes dans `CUTS = [(rush, début, fin), ...]` (temps source). Le moteur recale les bornes sur le point le plus silencieux à ±70 ms ; ajouter `"x"` quand il n'y a pas de silence (« que bon porter »).
+- `snap()` prolonge la fin d'un segment jusqu'au silence suivant (jusqu'à 0,7 s) : un parasite juste après la fin d'un segment peut donc revenir. Le couper explicitement.
+- Vérifier avec `AUDIO_ONLY=1 python3 render3.py projet SORTIE`, puis retranscrire avec le même prompt : zéro hésitation et aucun mot amputé. Les timestamps de mots de Whisper sont approximatifs : en cas de doute, transcrire de petits extraits et regarder l'énergie par tranches de 50 ms.
