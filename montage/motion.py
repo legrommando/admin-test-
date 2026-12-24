@@ -125,7 +125,9 @@ def bigword(out, W, H, dur, text, list_txt, t0, fps=30, behind=True, cy=None, co
         lt = layer.resize((int(W * s), int(H * s)), Image.BICUBIC).crop(((int(W * s) - W) // 2, (int(H * s) - H) // 2, (int(W * s) - W) // 2 + W, (int(H * s) - H) // 2 + H))
         if t < 0.10:   # flash : flou + surexposé à l'entrée
             lt = lt.filter(ImageFilter.GaussianBlur(10 * (1 - t / 0.10)))
-        img = fr.convert("RGBA"); img.alpha_composite(lt)
+        img = fr.convert("RGBA")
+        sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); sh.putalpha(lt.getchannel("A").filter(ImageFilter.GaussianBlur(16)).point(lambda v: int(v * 0.55)))
+        img.alpha_composite(sh, (0, 8)); img.alpha_composite(lt)
         if t < 0.07: img = Image.blend(img, Image.new("RGBA", (W, H), (255, 255, 255, 255)), 0.35 * (1 - t / 0.07))
         if m is not None:
             p = fr.convert("RGBA"); p.putalpha(m); img.alpha_composite(p)

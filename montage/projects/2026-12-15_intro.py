@@ -235,15 +235,48 @@ OUTPUTS["TEST_E_sombre"] = dict(
     fx=[("boomer", 0, 0.9, "bigword", dict(text="BOOMER")),
         ("boomer", 1, 0.8, "echo", dict(text="BOOMER")),
         ("27", 0, 1.6, "counter", dict(**{"from": 0, "to": 27, "label": "ANNÉES"})),
-        ("10", 0, 0.9, "counter", dict(**{"from": 27, "to": 10, "label": "ANNÉES À SCROLLER"})),
+        ("10", 0, 0.9, "counter", dict(**{"from": 0, "to": 10, "label": "ANNÉES À SCROLLER"})),
         ("léo", 0, 0.6, "streak", {}),
         ("léo", 0, 1.1, "bigword", dict(text="LÉO")),
         ("monteur", 0, 1.1, "bigword", dict(text="MONTEUR")),
         ("pourquoi", 0, 1.4, "chapter", dict(num="01", title="POURQUOI\nJE ME\nLANCE")),
         ("déjà", 0, 0.30, "glitch", {}),
         ("évidemment", 0, 1.5, "chapter", dict(num="02", title="CE QUI\nT'ATTEND")),
-        ("téléphone", 0, 1.2, "call", dict(name="NOUVEAU CLIENT")),
+        ("téléphone", 0, 0.9, "call", dict(name="NOUVEAU CLIENT")),
         ("tout", 0, 1.2, "bigword", dict(text="TOUT\nLE MONDE")),
         ("n'importe", 0, 1.3, "bigword", dict(text="N'IMPORTE\nQUI")),
         ("prestations", 0, 2.4, "checklist", dict(title="MES PRESTATIONS", items=["MONTAGE VIDÉO", "SOUS-TITRES", "B-ROLL & MOTION", "MIXAGE AUDIO"], done="DISPO"))],
     zoom=[("abuse", 0, 1.3), ("montrer", 0, 1.4)])
+
+
+# ======================= Série F/G/H (24/12) : trois styles, même texte, pensés pour retenir =======================
+# Commun : accroche écrite dès la 1re image, un changement visuel toutes les 2-3 s, punch-in alterné à chaque coupe,
+# appel à l'action en DM sur la phrase « j'ai des prestations à vendre ».
+HOOK = "À 27 ANS, JE ME LANCE"
+CTA = "ÉCRIS « MONTAGE » EN DM"
+CHECK = ("prestations", 0, 2.4, "checklist", dict(title="MES PRESTATIONS", items=["MONTAGE VIDÉO", "SOUS-TITRES", "B-ROLL & MOTION", "MIXAGE AUDIO"], done="DISPO"))
+
+# F : naturel et punchy (Le Raptor / VK) + les meilleurs effets motion, en couleurs
+OUTPUTS["TEST_F_punchy"] = dict(
+    format="9:16", segments=R_PRES_D, title=HOOK, cta=CTA,
+    broll=[b for b in BR_COMMON if b[0] in ("observateur", "scroller")] + [("l'eau", 0, 1.4, B("dive", 0, [])), ("stories", 0, 1.4, B("selfie", 0, [])), ("influenceuse", 0, 1.3, B("influencer", 0, [], (0.35, 0.3)))],
+    fx=[("boomer", 0, 1.0, "bigword", dict(text="BOOMER", color="red")),
+        ("27", 0, 1.5, "counter", dict(**{"from": 0, "to": 27, "label": "ANNÉES"})),
+        ("léo", 0, 0.30, "glitch", {}),
+        ("monteur", 0, 1.1, "bigword", dict(text="MONTEUR", color="red")),
+        ("pourquoi", 0, 0.30, "glitch", {}),
+        ("n'importe", 0, 1.3, "bigword", dict(text="N'IMPORTE\nQUI")),
+        ("téléphone", 0, 0.9, "call", dict(name="NOUVEAU CLIENT")),
+        CHECK],
+    emoji=[("couilles", 0, "💪"), ("chaîne", 0, "🎬"), ("jours", 0, "📅")],
+    zoom=[("abuse", 0, 1.3), ("cherche", 0, 1.2), ("montrer", 0, 1.4), ("camera", 0, 1.0)])
+
+# G : cinéma sombre complet (Red Sun) = test E + accroche + CTA
+OUTPUTS["TEST_G_sombre"] = dict(OUTPUTS["TEST_E_sombre"], title=HOOK, cta=CTA)
+
+# H : collage papier (Valeknoraje, test D validé) + typo motion sur les idées abstraites
+OUTPUTS["TEST_H_papier_motion"] = dict(
+    OUTPUTS["TEST_D_coherent"], title=HOOK, cta=CTA,
+    fx=[("27", 0, 1.5, "counter", dict(**{"from": 0, "to": 27, "label": "ANNÉES"})),
+        ("n'importe", 0, 1.3, "bigword", dict(text="N'IMPORTE\nQUI", color="red"))],
+    zoom=[("abuse", 0, 1.3), ("pourquoi", 0, 1.2), ("couilles", 0, 1.5)])

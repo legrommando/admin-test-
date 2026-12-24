@@ -403,6 +403,7 @@ def build(P, name, spec):
         d = en - st
         if kind == "fx":
             import motion as M
+            M.GRADE = GRADE_DARK if spec.get("grade") == "dark" else "null"
             fk, prm = data; clip = f"{out}/fx_{k}"; wk = f"{out}/fx_{k}_w"
             if fk == "bigword":
                 M.bigword(clip + ".mp4", W, H, d, prm["text"], f"{out}/list.txt", st, FPS, prm.get("behind", True), color=prm.get("color", "white"), seed=k, work=wk)
@@ -500,7 +501,7 @@ def build(P, name, spec):
            f"Style: Cap,Anton,{big},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,3,4,1,0,0,0,1",
            f"Style: Tag,Anton,{78 if V else 48},&H00FFFFFF,&H00FFFFFF,&H002323E2,&H002323E2,0,0,0,0,100,100,2,0,3,16,0,8,0,0,{150 if V else 50},1",
            "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
-    tagpos = "{\\an8\\pos(540,1290)}" if V else ""   # 9:16 : sur la poitrine, libre (pas sous les cartes B-roll ni l'interface Insta)
+    tagpos = ("{\\an8\\pos(540,1480)}" if spec.get("caps") == "box" else "{\\an8\\pos(540,1290)}") if V else ""   # 9:16 : sur la poitrine, libre (pas sous les cartes B-roll ni l'interface Insta)
     if spec.get("title"):
         ass.append(f"Dialogue: 3,{ts(0.05)},{ts(2.6)},Tag,,0,0,0,,{{\\fad(100,250)}}{tagpos}{spec['title']}")
     if spec.get("cta"):
