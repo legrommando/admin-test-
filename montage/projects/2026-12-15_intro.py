@@ -237,11 +237,11 @@ OUTPUTS["TEST_E_sombre"] = dict(
         ("27", 0, 1.6, "counter", dict(**{"from": 0, "to": 27, "label": "ANNÉES"})),
         ("10", 0, 0.9, "counter", dict(**{"from": 0, "to": 10, "label": "ANNÉES À SCROLLER"})),
         ("léo", 0, 0.6, "streak", {}),
-        ("léo", 0, 1.1, "bigword", dict(text="LÉO")),
+        ("léo", 0, 0.8, "bigword", dict(text="LÉO")),
         ("monteur", 0, 1.1, "bigword", dict(text="MONTEUR")),
-        ("pourquoi", 0, 1.4, "chapter", dict(num="01", title="POURQUOI\nJE ME\nLANCE")),
+        ("pourquoi", 0, 1.1, "chapter", dict(num="01", title="POURQUOI\nJE ME\nLANCE")),
         ("déjà", 0, 0.30, "glitch", {}),
-        ("évidemment", 0, 1.5, "chapter", dict(num="02", title="CE QUI\nT'ATTEND")),
+        ("évidemment", 0, 1.2, "chapter", dict(num="02", title="CE QUI\nT'ATTEND")),
         ("téléphone", 0, 0.9, "call", dict(name="NOUVEAU CLIENT")),
         ("tout", 0, 1.2, "bigword", dict(text="TOUT\nLE MONDE")),
         ("n'importe", 0, 1.3, "bigword", dict(text="N'IMPORTE\nQUI")),
@@ -268,7 +268,7 @@ OUTPUTS["TEST_F_punchy"] = dict(
         ("n'importe", 0, 1.3, "bigword", dict(text="N'IMPORTE\nQUI")),
         ("téléphone", 0, 0.9, "call", dict(name="NOUVEAU CLIENT")),
         CHECK],
-    emoji=[("couilles", 0, "💪"), ("chaîne", 0, "🎬"), ("jours", 0, "📅")],
+    emoji=[("couilles", 0, "💪"), ("chaîne", 0, "🎬"), ("jours", 0, "🔥")],
     zoom=[("abuse", 0, 1.3), ("cherche", 0, 1.2), ("montrer", 0, 1.4), ("camera", 0, 1.0)])
 
 # G : cinéma sombre complet (Red Sun) = test E + accroche + CTA
@@ -280,3 +280,32 @@ OUTPUTS["TEST_H_papier_motion"] = dict(
     fx=[("27", 0, 1.5, "counter", dict(**{"from": 0, "to": 27, "label": "ANNÉES"})),
         ("n'importe", 0, 1.3, "bigword", dict(text="N'IMPORTE\nQUI", color="red"))],
     zoom=[("abuse", 0, 1.3), ("pourquoi", 0, 1.2), ("couilles", 0, 1.5)])
+
+
+# ======================= Dérush des parasites (25/12) =======================
+# Retranscription forcée des hésitations (prompt « euh, bah, ben… ») : Whisper les efface sinon, donc le dérush par mots
+# les laissait passer. Intervalles source retirés (bornes recalées sur le point le plus silencieux par le moteur).
+CUTS = [(3, 5.55, 6.50),    # caméra ? [voilà] après avoir
+        (3, 7.58, 8.52),    # passé, [euh] les 27
+        (3, 10.56, 11.18),  # ma vie, [euh] à être
+        (3, 14.10, 14.38),  # faisait, [bon] 27 années
+        (3, 25.60, 26.12),  # [euh] pourquoi
+        (3, 27.24, 27.45),  # ça ? [bah] déjà
+        (3, 29.00, 29.58, "x"),  # parce que [bon] porter
+        (3, 30.98, 32.64),  # se filmer, [euh, c'est pas, malheureusement] c'est pas la portée
+        (3, 34.00, 34.78),  # tout le monde. [voilà] ce que je cherche
+        (3, 38.25, 39.25),  # c'est [à…] à montrer
+        (3, 42.28, 43.02),  # que [euh] n'importe qui
+        (4, 38.02, 38.50),  # Léo, [euh] 27 ans
+        (9, 2.96, 3.40),    # cette chaîne, [euh] il n'y aura
+        (9, 4.52, 5.04),    # pas que [euh] des stories
+        (9, 5.66, 5.90),    # stories [euh]
+        (9, 9.14, 11.00)]   # tous les jours [en fait, parce que, euh]
+
+
+# I : épuré (Le Raptor pur) — sous-titres, punch-ins, emojis, 4 B-roll concrets, accroche + CTA. Aucun effet motion.
+OUTPUTS["TEST_I_epure"] = dict(
+    format="9:16", segments=R_PRES_D, title=HOOK, cta=CTA,
+    broll=[b for b in BR_COMMON if b[0] in ("observateur", "scroller")] + [("l'eau", 0, 1.4, B("dive", 0, [])), ("influenceuse", 0, 1.3, B("influencer", 0, [], (0.35, 0.3)))],
+    emoji=[("boomer", 0, "👴"), ("couilles", 0, "💪"), ("chaîne", 0, "🎬"), ("vendre", 0, "💸")],
+    zoom=[("énorme", 0, 1.0), ("abuse", 0, 1.3), ("pourquoi", 0, 1.2), ("montrer", 0, 1.4)])

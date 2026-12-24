@@ -50,6 +50,15 @@ class Snapper:
             self.env[n] = db < np.percentile(db, 15) + 8
         return self.env[n]
 
+    def energy(self, n):
+        """Énergie en dB par tranche de 10 ms."""
+        if not hasattr(self, "_e"): self._e = {}
+        if n not in self._e:
+            x = np.frombuffer(open(f"{self.P.AUDIO_DIR}/{n}.wav", "rb").read()[44:], dtype=np.int16).astype(np.float32) / 32768
+            k = len(x) // 160
+            self._e[n] = 20 * np.log10(np.sqrt((x[:k * 160].reshape(k, 160) ** 2).mean(1) + 1e-12))
+        return self._e[n]
+
     def gain_db(self, n, target=-26.8):
         """Gain pour amener la voix de chaque rush au même niveau (90e percentile des passages parlés)."""
         if not hasattr(self, "_g"): self._g = {}
@@ -285,18 +294,35 @@ def build(P, name, spec):
         return [(ws, we, w) for s in TR[str(n)] for ws, we, w in s["w"]]
 
     # 1. segments (calage + accélération)
+    # coupes de parasites (« euh », « bah », « bon »…) : intervalles source retirés, bornes recalées sur le plus silencieux (±70 ms)
+    CUTS = {}
+    for n_, ca, cb, *fl in getattr(P, "CUTS", []):
+        e = snapper.energy(n_)
+        def q(t, e=e):
+            i0, i1 = max(0, int((t - 0.07) * 100)), min(len(e), int((t + 0.07) * 100) + 1)
+            return (i0 + int(np.argmin(e[i0:i1]))) / 100 if i1 > i0 else t
+        CUTS.setdefault(n_, []).append((ca, cb) if fl else (q(ca), q(cb)))   # "x" : bornes exactes (pas de silence où se caler)
+    def excise(n_, parts_):
+        for ca, cb in CUTS.get(n_, []):
+            nxt = []
+            for x, y in parts_:
+                if cb <= x or ca >= y: nxt.append((x, y)); continue
+                if ca - x > 0.08: nxt.append((x, ca))
+                if y - cb > 0.08: nxt.append((cb, y))
+            parts_ = nxt
+        return parts_
     segs = []; raw_first = set(); item_first = set()   # 1er sous-segment de chaque coupe (et des coupes "raw", bornes exactes)
     for item in spec["segments"]:
         n, a, b = item[:3]; raw = len(item) > 3 and item[3] == "raw"
         if not raw: a, b = snapper.snap(n, a, b, src_words(n))
         gi = len({g for *_, g in segs})
-        for k, (x, y) in enumerate(snapper.split_pauses(n, a, b)):
+        for k, (x, y) in enumerate(excise(n, snapper.split_pauses(n, a, b))):
             if k == 0: item_first.add(len(segs))
             if raw and k == 0: raw_first.add(len(segs))
             segs.append((n, x, y, gi))
     parts = []; allw = []; t0 = 0.0
     for i, (n, a, b, gi) in enumerate(segs):
-        d = b - a; p = f"{out}/s{i:03d}.mkv"; parts.append(p)
+        d = b - a; p = f"{out}/s{i:03d}_{n}_{a:.2f}_{b:.2f}_{gi % 2}.mkv"; parts.append(p)   # nom = contenu : pas de cache périmé
         z = 1.0 if gi % 2 == 0 else 1.12
         vf = (f"scale={int(1080 * z)}:{int(1920 * z)}:flags=lanczos,crop=1080:1920:(iw-1080)/2:(ih-1920)/2.6,unsharp=5:5:0.55:3:3:0,"
               "eq=contrast=1.07:saturation=1.1:gamma=0.97,colortemperature=temperature=5800:mix=0.5,"
@@ -316,7 +342,8 @@ def build(P, name, spec):
             ok = lambda ws, we: (a - (0.02 if i in raw_first else 0.08) <= ws or we - a > 0.3)
         else:
             lo = segs[i - 1][2] - 0.04; ok = lambda ws, we, lo=lo: ws >= lo
-        ws_ = [[max(ws, a), min(we, b), w] for ws, we, w in merge_tokens(src_words(n)) if ok(ws, we) and ws < b - 0.04]
+        ws_ = [[max(ws, a), min(we, b), w] for ws, we, w in merge_tokens(src_words(n)) if ok(ws, we) and ws < b - 0.04
+               and not any(ca <= (ws + we) / 2 <= cb for ca, cb in CUTS.get(n, []))]
         for ws, we, w in ws_:
             w = FIX.get(w, w)
             if w and re.fullmatch(r"[?!.,…]+", w.strip()):
@@ -339,6 +366,8 @@ def build(P, name, spec):
         for j, w in enumerate(pp): exp.append([x[0] + j * d, x[0] + (j + 1) * d, w, *x[3:]])
     allw = [x for x in exp if x[2]]
     open(f"{out}/list.txt", "w").write("".join(f"file '{p}'\n" for p in parts))
+    if os.environ.get("AUDIO_ONLY"):
+        run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", f"{out}/list.txt", "-vn", "-ar", "16000", "-ac", "1", f"{out}/check_audio.wav"]); print("audio:", f"{out}/check_audio.wav", f"{T:.1f}s"); return
     # 1b. recalage des mots sur l'audio réellement monté (re-transcription + attaques)
     seg_bounds = []; acc = 0.0
     for (n, a, b, _g) in segs:
