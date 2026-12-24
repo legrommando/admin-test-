@@ -51,3 +51,8 @@ Outils : ffmpeg (avec libass), polices Inter (paquet fonts-inter) et Noto Color 
   Réglages validés : `print=0.5` (mélange imprimé / naturel), étiquette en haut, sujet découpé DEVANT l'étiquette, sous-titres encre noire + mot clé rouge sans contour sur le papier, mais sous-titres blancs habituels sur Léo détouré (t-shirt noir). Jamais de collage sur la dernière phrase s'il y a un appel à l'action.
 - **Dérush** : chasser les répétitions (« derrière la caméra » ×3), les mots de remplissage (« justement », « aussi », « peut y arriver ») et les fragments d'une prise précédente au début d'un segment (« Exactement »). Mais ne pas couper une répétition si la phrase clé qui suit devient trop rapide ou inintelligible : vérifier en transcrivant l'audio final.
 - **Audio** : anti-clics (`adeclick`), débruiteur RNNoise mélangé à 70 %, bruits entre les mots baissés de 24 dB et remplacés par le silence naturel de la pièce (boucle prise dans les rushs) pour qu'aucune coupe ne tombe dans un trou. On ne peut pas écouter : demander à Léo les minutages des bruits qu'il entend.
+
+## Styles disponibles (choisir avec Léo, ou suivre la référence qu'il donne)
+- **Collage papier** (Valeknoraje) : clé `collage`, référence `TEST_D_coherent`.
+- **Cinéma sombre** (Red Sun) : `grade="dark"`, `caps="box"`, `broll_full=True`, clé `fx` (bigword, echo, counter, streak, black, checklist). Référence `TEST_E_sombre`. Détail dans `montage/REFERENCES.md`.
+- Quand Léo envoie une référence, il veut qu'on reprenne les **éléments de montage et de motion design**, pas le fond ni la structure de la vidéo.

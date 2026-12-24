@@ -23,6 +23,7 @@ VOICE = ("highpass=f=100,lowpass=f=16000,equalizer=f=320:t=q:w=1.0:g=-6.5,equali
          "acompressor=threshold=-20dB:ratio=4:attack=1:release=50:knee=4,"
          "acompressor=threshold=-32dB:ratio=3:attack=12:release=200:makeup=8,alimiter=limit=0.89:attack=2:release=40")
 DENOISE = "/opt/montage/sh.rnnn"
+GRADE_DARK = "hue=s=0.08,eq=contrast=1.22:brightness=-0.035:gamma=0.94,vignette=PI/4.6,noise=alls=9:allf=t"
 STOP = set("le la les un une des de du d' à au aux et ou que qu' qui je j' me m' ma mes mon tu te ton ta tes il elle on nous vous ils "
            "ce c' ça se s' sa son ses en y pour par sur dans avec pas ne n' plus est sont va vais être bah ben bon voilà donc "
            "si l' mais comme aussi peu".split())
@@ -367,6 +368,11 @@ def build(P, name, spec):
         # la carte doit être DÉJÀ posée quand le mot sort : son pop dure ~0.12 s, on anticipe de 0.22 s
         lead = 0.22 if V or what[0] == "type" else 0.10
         events.append([max(0, st - lead), min(T, st - lead + dur), "card", what])
+    FX_LEAD = {"bigword": 0.06, "echo": 0.04, "streak": 0.60, "counter": 0.12, "checklist": 0.10, "black": 0.05}
+    for trig, nth, dur, kind, prm in spec.get("fx", []):
+        st = find(trig, nth, anchor=kind not in ("bigword", "echo"))
+        if st is None: print("!! introuvable (fx)", trig); continue
+        events.append([max(0, st - FX_LEAD[kind]), min(T, st - FX_LEAD[kind] + dur), "fx", (kind, prm)])
     for k, (trig, nth, dur, cs) in enumerate(spec.get("collage", [])):
         st = find(trig, nth, anchor=True)
         if st is None: print("!! introuvable (collage)", trig); continue
@@ -386,14 +392,36 @@ def build(P, name, spec):
         st = find(trig, nth)
         if st is None: print("!! introuvable (zoom)", trig); continue
         zooms.append((max(0, st - 0.05), min(T, st - 0.05 + dur)))
-    zooms = [z for z in zooms if not any(e[2] in ("full", "collage") and e[0] < z[1] and z[0] < e[1] for e in events)]
+    zooms = [z for z in zooms if not any(e[2] in ("full", "collage", "fx") and e[0] < z[1] and z[0] < e[1] for e in events)]
 
     overlays = []  # (path, start, end, x, y, still)
     audio_fx = []  # (path, start, vol)
     side = 0
     for k, (st, en, kind, data) in enumerate(events):
         d = en - st
-        if kind == "collage":
+        if kind == "fx":
+            import motion as M
+            fk, prm = data; clip = f"{out}/fx_{k}"; wk = f"{out}/fx_{k}_w"
+            if fk == "bigword":
+                M.bigword(clip + ".mp4", W, H, d, prm["text"], f"{out}/list.txt", st, FPS, prm.get("behind", True), color=prm.get("color", "white"), seed=k, work=wk)
+                overlays.append((clip + ".mp4", st, en, 0, 0, False)); audio_fx.append((sfx["boom"], st, 0.45))
+            elif fk == "echo":
+                M.echo(clip + ".mp4", W, H, d, prm["text"], f"{out}/list.txt", st, FPS, seed=k, work=wk)
+                overlays.append((clip + ".mp4", st, en, 0, 0, False)); audio_fx.append((sfx["boom"], st, 0.6))
+            elif fk == "streak":
+                M.streak(clip + ".mov", W, H, d, FPS, work=wk)
+                overlays.append((clip + ".mov", st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st, 0.35)); audio_fx.append((sfx["boom"], st + 0.05, 0.3))
+            elif fk == "counter":
+                M.counter(clip + ".mov", W, H, d, prm["from"], prm["to"], prm.get("label", ""), FPS, work=wk)
+                overlays.append((clip + ".mov", st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st - 0.05, 0.25))
+            elif fk == "checklist":
+                M.checklist(clip + ".mov", W, H, d, prm["title"], prm["items"], prm.get("done", "VALIDÉ"), FPS, work=wk)
+                overlays.append((clip + ".mov", st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st - 0.1, 0.25))
+                for i in range(len(prm["items"])):   # petit « tic » à chaque case cochée
+                    audio_fx.append((sfx["pop"], st + 0.45 + (len(prm["items"]) + i) * min(0.22, (d - 0.9) / max(1, 2 * len(prm["items"]))), 0.25))
+            elif fk == "black":
+                overlays.append((M.black(clip + ".png", W, H), st, en, 0, 0, True))
+        elif kind == "collage":
             from collage import collage_clip, paper_sfx
             if "paper" not in sfx: sfx["paper"] = paper_sfx(f"{P.WORK}/sfx_paper.wav")
             clip = f"{out}/collage_{k}.mp4"
@@ -404,12 +432,13 @@ def build(P, name, spec):
             img = type_card(W, H, dark, lines, center_y=int(H * (0.40 if V else 0.42)), scale=1.0 if V else 0.62)
             p = f"{out}/full_{k}.png"; img.save(p)
             overlays.append((p, st, en, 0, 0, True)); audio_fx.append((sfx["boom"], st, 0.55)); audio_fx.append((sfx["whoosh"], st - 0.25, 0.22))
-        elif not V and data[0] in ("vid", "img"):
+        elif (not V or spec.get("broll_full")) and data[0] in ("vid", "img"):
             # 16:9 : B-roll plein écran (norme YouTube), la voix continue dessous
             clip = f"{out}/full_broll_{k}.mp4"
             if data[0] == "vid":
                 run(["ffmpeg", "-v", "error", "-y", "-ss", "0.5", "-i", data[1], "-t", f"{d:.3f}", "-vf",
-                     f"scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080:(iw-1920)*{(data[2] if len(data) > 2 else (0.5, 0.4))[0]}:(ih-1080)*{(data[2] if len(data) > 2 else (0.5, 0.4))[1]},fps={FPS},format=yuv420p",
+                     f"scale={int(W * 1.08)}:{int(H * 1.08)}:force_original_aspect_ratio=increase,crop={int(W * 1.08)}:{int(H * 1.08)}:(iw-{int(W * 1.08)})*{(data[2] if len(data) > 2 else (0.5, 0.4))[0]}:(ih-{int(H * 1.08)})*{(data[2] if len(data) > 2 else (0.5, 0.4))[1]},"
+                     f"zoompan=z='1+0.06*on/{max(2, int(d * FPS))}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={W}x{H}:fps={FPS}" + (f",{GRADE_DARK}" if spec.get("grade") == "dark" else "") + ",format=yuv420p",
                      "-an", "-c:v", "libx264", "-crf", "16", "-preset", "fast", clip])
             else:
                 nfr = max(2, int(d * FPS))
@@ -469,7 +498,34 @@ def build(P, name, spec):
     def on_full(t):
         return any(e[2] == "full" and e[0] <= t < e[1] for e in events)
 
-    for pi, g in enumerate(pages):
+    if spec.get("caps") == "box":
+        # karaoké en bandeau (réf. Red Sun) : groupe de 1-3 mots, le mot prononcé passe en noir dans un bandeau blanc
+        fsz = 104 if V else 74; cyc = 1330 if V else 960
+        # libass dimensionne la police sur (ascent + descent), PIL sur le cadratin : on mesure à la taille réellement rendue
+        _f1 = ImageFont.truetype(f"{HERE}/Montserrat-ExtraBold.ttf", 1000); _a, _d = _f1.getmetrics()
+        fnt = ImageFont.truetype(f"{HERE}/Montserrat-ExtraBold.ttf", max(8, int(fsz * 1000 / (_a + _d) * 0.764))); sp = fnt.getlength(" ") * 0.85 + 16   # 0.764 : mesuré sur le rendu libass
+        ass.insert(ass.index("[Events]") - 1, f"Style: BxOff,Montserrat ExtraBold,{fsz},&H00F2F2F2,&H00F2F2F2,&H00000000,&H96000000,0,0,0,0,100,100,0,0,1,2,3,7,0,0,0,1")
+        ass.insert(ass.index("[Events]") - 1, f"Style: BxOn,Montserrat ExtraBold,{fsz},&H00121212,&H00121212,&H00F2F2F2,&H00000000,0,0,0,0,100,100,0,0,3,9,0,7,0,0,0,1")
+        bpages = []; g = []
+        for w in allw:
+            if g and (w[4] != g[-1][4] or w[0] - g[-1][1] > 0.5): bpages.append(g); g = []
+            g.append(w)
+            if len(g) >= 3 or re.search(r"[.?!…,]$", w[2]) or len(" ".join(x[2] for x in g)) > 16: bpages.append(g); g = []
+        if g: bpages.append(g)
+        for pi, g in enumerate(bpages):
+            nxt = bpages[pi + 1][0][0] if pi + 1 < len(bpages) else T
+            end = min(max(g[-1][1] + 0.2, g[0][0] + 0.45), nxt) - LEAD
+            words = [w[2].upper().rstrip(",.") for w in g]
+            wid = [fnt.getlength(x) for x in words]; tot = sum(wid) + sp * (len(words) - 1)
+            xs = []; x = (W - tot) / 2
+            for wd in wid: xs.append(x); x += wd + sp
+            for j in range(len(g)):
+                s0 = g[j][0] - LEAD; e0 = (g[j + 1][0] - LEAD) if j + 1 < len(g) else end
+                if e0 - s0 < 0.03: continue
+                for i, wtxt in enumerate(words):
+                    stl = "BxOn" if i == j else "BxOff"
+                    ass.append(f"Dialogue: 2,{ts(s0)},{ts(e0)},{stl},,0,0,0,,{{\\an4\\pos({xs[i]:.0f},{cyc})}}{wtxt}")
+    for pi, g in enumerate(pages if spec.get("caps") != "box" else []):
         nxt = pages[pi + 1][0][0] if pi + 1 < len(pages) else T
         end = min(max(g[-1][1] + 0.25, g[0][0] + 0.5), nxt)
         words = [w[2].upper().rstrip(",.") for w in g]
@@ -560,7 +616,7 @@ def build(P, name, spec):
     # 5. vidéo finale
     ins = ["-f", "concat", "-safe", "0", "-i", f"{out}/list.txt"]; fc = []
     if V:
-        fc.append("[0:v]null[b0]")
+        fc.append(f"[0:v]{GRADE_DARK}[b0]" if spec.get("grade") == "dark" else "[0:v]null[b0]")
     else:
         fc.append("[0:v]split[a][b];[a]scale=1920:3414,crop=1920:1080,gblur=sigma=40,eq=brightness=-0.12:saturation=0.8[bg];"
                   "[b]crop=1080:1350:0:(ih-1350)*0.3,scale=864:1080[fg];[bg][fg]overlay=(W-w)/2:0[b0]")

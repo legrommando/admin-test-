@@ -11,6 +11,26 @@ on pioche ici quand Léo demande un style précis ou un nouveau format.
 | Potatoz (YouTube @potatozfr) | ? | **pas encore analysé** : lien seul, YouTube inaccessible depuis le cloud. Demander un enregistrement d'écran |
 | Marc Eksuzyan (Insta @marc_eksuzyan) | ? | **pas encore analysé** : lien seul, Instagram inaccessible. Demander un enregistrement d'écran |
 
+## Boîte à outils « cinéma sombre » (tirée de Red Sun) : ce que Léo veut reprendre
+
+Léo veut les ÉLÉMENTS DE MONTAGE et de motion design, pas le fond ni la structure de la vidéo. Tout est dans le moteur
+(`motion.py`, test de référence `TEST_E_sombre` dans le projet du 15/12) :
+
+| Élément | Clé projet | Usage |
+|---|---|---|
+| Étalonnage noir et blanc contrasté, vignette, grain ; le rouge seulement dans les graphismes | `grade="dark"` | toute la vidéo |
+| Sous-titres karaoké : 1-3 mots Montserrat ExtraBold, le mot prononcé en noir dans un bandeau blanc | `caps="box"` | toute la vidéo |
+| Mot géant en haut, entrée en flash blanc flou, Léo passe DEVANT les lettres | `fx: (mot, n, durée, "bigword", {text, behind})` | mot fort, prénom, idée abstraite |
+| Écho : le mot répété sur toute la hauteur, image teintée rouge | `"echo", {text}` | insistance (« un ÉNORME boomer ») |
+| Compteur qui défile avec flou, label espacé dessous | `"counter", {from, to, label}` | chiffres, années |
+| Trait de lumière rouge horizontal sur noir, puis fondu | `"streak", {}` | changement de partie |
+| Silence au noir (seul le sous-titre reste) | `"black", {}` | question, bascule |
+| Fausse interface : barre qui se remplit, lignes cochées une à une | `"checklist", {title, items, done}` | offre, liste, étapes |
+| B-roll plein cadre étalonné avec léger zoom avant | `broll_full=True` | images concrètes |
+
+Pas encore fait : cartes « chapitre » (étiquette rouge « MODULE 01 —— » + titre géant sur une image), appel entrant,
+glitch. Calage sous-titres : libass rend Montserrat à 0,764 × la mesure PIL (mesuré), déjà compensé.
+
 ## « Red Sun » : storytelling cinéma sombre qui mène à une offre (89 s)
 
 **Structure (la vraie force)**

@@ -222,3 +222,25 @@ OUTPUTS["TEST_D_coherent"] = dict(
     collage=tint([C_BOOMER, C_EAU, C_INFLU], 0.5) + [D_LEO, D_PRESTA],
     emoji=[("boomer", 0, "👴"), ("observateur", 0, "👀"), ("habitude", 0, "🤳")],
     zoom=[("abuse", 0, 1.3), ("pourquoi", 0, 1.2), ("couilles", 0, 1.5), ("montrer", 0, 1.4)])
+
+
+# ======================= TEST E : boîte à outils « cinéma sombre » (réf. Red Sun, REFERENCES.md) =======================
+# Même texte que le test D. Seuls changent les éléments de montage : étalonnage noir et blanc + rouge, sous-titres karaoké
+# en bandeau, mots géants derrière la tête, écho rouge, compteur, trait de lumière, silence au noir, interface animée,
+# B-roll plein cadre étalonné. Toujours la règle : image seulement sur le concret ; sur l'abstrait, de la typo.
+OUTPUTS["TEST_E_sombre"] = dict(
+    format="9:16", segments=R_PRES_D, grade="dark", caps="box", broll_full=True,
+    broll=[("observateur", 0, 1.4, B("binoculars", 0, [])), ("scroller", 0, 1.4, B("scroll", 0, [])),
+           ("l'eau", 0, 1.4, B("dive", 0, [])), ("stories", 0, 1.4, B("selfie", 0, [])), ("influenceuse", 0, 1.4, B("influencer", 0, [], (0.35, 0.3)))],
+    fx=[("boomer", 0, 0.9, "bigword", dict(text="BOOMER")),
+        ("boomer", 1, 0.8, "echo", dict(text="BOOMER")),
+        ("27", 0, 1.6, "counter", dict(**{"from": 0, "to": 27, "label": "ANNÉES"})),
+        ("10", 0, 0.9, "counter", dict(**{"from": 27, "to": 10, "label": "ANNÉES À SCROLLER"})),
+        ("léo", 0, 0.6, "streak", {}),
+        ("léo", 0, 1.1, "bigword", dict(text="LÉO")),
+        ("monteur", 0, 1.1, "bigword", dict(text="MONTEUR")),
+        ("pourquoi", 0, 1.3, "black", {}),
+        ("tout", 0, 1.2, "bigword", dict(text="TOUT\nLE MONDE")),
+        ("n'importe", 0, 1.3, "bigword", dict(text="N'IMPORTE\nQUI")),
+        ("prestations", 0, 2.4, "checklist", dict(title="MES PRESTATIONS", items=["MONTAGE VIDÉO", "SOUS-TITRES", "B-ROLL & MOTION", "MIXAGE AUDIO"], done="DISPO"))],
+    zoom=[("abuse", 0, 1.3), ("montrer", 0, 1.4)])
