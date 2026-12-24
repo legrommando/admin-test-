@@ -187,6 +187,8 @@ def make_sfx(work):
     s = {}
     for name, expr, d in [("whoosh", None, 0.4),
                           ("pop", "0.7*sin(2*PI*(1300*t-4200*t*t))*exp(-t*38)", 0.14),
+                          ("ring", "0.35*(sin(2*PI*440*t)+sin(2*PI*480*t))*lt(mod(t,0.5),0.38)*(1-0.3*lt(mod(t,0.05),0.025))", 1.3),
+                          ("glitch", "0.5*(random(0)-0.5)*lt(mod(t,0.06),0.04)+0.3*sin(2*PI*90*t)*lt(t,0.12)", 0.35),
                           ("boom", "0.9*sin(2*PI*(120*t-160*t*t))*exp(-t*5)+0.15*(random(0)-0.5)*exp(-t*20)", 0.7)]:
         p = f"{work}/sfx_{name}.wav"; s[name] = p
         if os.path.exists(p): continue
@@ -368,7 +370,7 @@ def build(P, name, spec):
         # la carte doit être DÉJÀ posée quand le mot sort : son pop dure ~0.12 s, on anticipe de 0.22 s
         lead = 0.22 if V or what[0] == "type" else 0.10
         events.append([max(0, st - lead), min(T, st - lead + dur), "card", what])
-    FX_LEAD = {"bigword": 0.06, "echo": 0.04, "streak": 0.60, "counter": 0.12, "checklist": 0.10, "black": 0.05}
+    FX_LEAD = {"bigword": 0.06, "echo": 0.04, "streak": 0.60, "counter": 0.12, "checklist": 0.10, "black": 0.05, "chapter": 0.08, "call": 0.10, "glitch": 0.10}
     for trig, nth, dur, kind, prm in spec.get("fx", []):
         st = find(trig, nth, anchor=kind not in ("bigword", "echo"))
         if st is None: print("!! introuvable (fx)", trig); continue
@@ -419,6 +421,15 @@ def build(P, name, spec):
                 overlays.append((clip + ".mov", st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st - 0.1, 0.25))
                 for i in range(len(prm["items"])):   # petit « tic » à chaque case cochée
                     audio_fx.append((sfx["pop"], st + 0.45 + (len(prm["items"]) + i) * min(0.22, (d - 0.9) / max(1, 2 * len(prm["items"]))), 0.25))
+            elif fk == "chapter":
+                M.chapter(clip + ".mp4", W, H, d, prm["num"], prm["title"], f"{out}/list.txt", st, FPS, seed=k, work=wk)
+                overlays.append((clip + ".mp4", st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st - 0.08, 0.3)); audio_fx.append((sfx["boom"], st + 0.1, 0.35))
+            elif fk == "call":
+                M.incoming_call(clip + ".mov", W, H, d, prm["name"], prm.get("sub", "APPEL ENTRANT"), FPS, work=wk)
+                overlays.append((clip + ".mov", st, en, 0, 0, False)); audio_fx.append((sfx["ring"], st, 0.22))
+            elif fk == "glitch":
+                M.glitch(clip + ".mp4", W, H, d, f"{out}/list.txt", st, FPS, seed=k, work=wk)
+                overlays.append((clip + ".mp4", st, en, 0, 0, False)); audio_fx.append((sfx["glitch"], st, 0.3))
             elif fk == "black":
                 overlays.append((M.black(clip + ".png", W, H), st, en, 0, 0, True))
         elif kind == "collage":

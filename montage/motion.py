@@ -239,3 +239,109 @@ def checklist(out, W, H, dur, title, items, done="VALIDÉ", fps=30, work=None):
 def black(out, W, H):
     Image.new("RGB", (W, H), (0, 0, 0)).save(out)
     return out
+
+
+def chapter(out, W, H, dur, num, title, list_txt, t0, fps=30, seed=0, work=None):
+    """Carte chapitre : image assombrie, petite étiquette rouge « 01 —— » qui glisse, titre géant qui monte ligne par ligne."""
+    work = work or out + "_w"
+    frames = base_frames(list_txt, t0, dur, fps, W, H, f"{work}/base")
+    V = H > W; S = W / 1080 if V else H / 1080
+    lines = title.split("\n")
+    fonts = [fit_font(F_BLACK, l, W * 0.88, int(170 * S)) for l in lines]
+    fk = ImageFont.truetype(F_XB, int(40 * S))
+    lh = [f.getbbox(l)[3] - f.getbbox(l)[1] for f, l in zip(fonts, lines)]
+    gap = int(22 * S); total = sum(lh) + gap * (len(lines) - 1)
+    cy = int(H * (0.42 if V else 0.5)); ytop = cy - total / 2
+    x0 = int(W * 0.06)
+    layers = []; y = ytop
+    for l, f, h in zip(lines, fonts, lh):
+        lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+        bb = f.getbbox(l); d.text((x0 - bb[0], y - bb[1]), l, font=f, fill=WHITE + (255,))
+        layers.append(lay); y += h + gap
+    fd = f"{work}/out"; _clear(fd)
+    for k, fr in enumerate(frames):
+        t = k / fps
+        dim = 0.32 + 0.18 * (1 - ease_out(t / 0.25))      # l'image plonge dans le noir
+        img = Image.eval(fr, lambda v: int(v * dim)).convert("RGBA")
+        # étiquette : barre rouge + numéro, glisse depuis la gauche
+        p = ease_out(t / 0.22); d = ImageDraw.Draw(img)
+        ky = int(ytop - 80 * S); kx = x0 - int((1 - p) * 120 * S)
+        txt = f"{num}"; d.text((kx, ky), txt, font=fk, fill=RED + (int(255 * p),))
+        lx = kx + fk.getlength(txt) + 22 * S
+        d.rectangle([lx, ky + 20 * S, lx + int(150 * S * p), ky + 26 * S], fill=RED + (int(255 * p),))
+        for i, lay in enumerate(layers):
+            ti = t - 0.08 - i * 0.09
+            if ti <= 0: continue
+            q = ease_out(ti / 0.22); dy = int((1 - q) * 60 * S)
+            l2 = Image.new("RGBA", (W, H), (0, 0, 0, 0)); l2.paste(lay, (0, dy))
+            l2.putalpha(l2.getchannel("A").point(lambda v: int(v * q)))
+            img.alpha_composite(l2)
+        grain(img, 8, k).convert("RGB").save(f"{fd}/{k:04d}.jpg", quality=93)
+    return _mp4(fd, fps, out)
+
+
+def incoming_call(out, W, H, dur, name, sub="APPEL ENTRANT", fps=30, work=None):
+    """Écran d'appel entrant plein cadre : initiale dans un cercle qui pulse, nom, boutons refuser / répondre ; le téléphone vibre."""
+    work = work or out + "_w"; fd = f"{work}/f"; _clear(fd)
+    V = H > W; S = (W / 1080 if V else H / 1920) * (1.0 if V else 1.6)
+    n = int(dur * fps); cx = W // 2
+    fn = fit_font(F_BLACK, name, W * 0.84, int(110 * S)); fs = ImageFont.truetype(F_XB, int(38 * S))
+    fi = ImageFont.truetype(F_BLACK, int(150 * S)); fb = ImageFont.truetype(F_XB, int(30 * S))
+    ay = int(H * 0.30); R = int(130 * S)
+    for k in range(n):
+        t = k / fps
+        im = Image.new("RGBA", (W, H), (10, 10, 11, 255))
+        # halo rouge diffus derrière l'avatar
+        hal = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(hal).ellipse([cx - R * 2, ay - R * 2, cx + R * 2, ay + R * 2], fill=RED + (70,))
+        im.alpha_composite(hal.filter(ImageFilter.GaussianBlur(int(90 * S))))
+        d = ImageDraw.Draw(im)
+        for j in range(2):   # anneaux qui pulsent
+            ph = ((t * 1.3) + j * 0.5) % 1
+            rr = R + int(ph * 120 * S); a = int(180 * (1 - ph))
+            d.ellipse([cx - rr, ay - rr, cx + rr, ay + rr], outline=RED + (a,), width=max(2, int(5 * S)))
+        d.ellipse([cx - R, ay - R, cx + R, ay + R], fill=(34, 34, 36, 255), outline=WHITE + (255,), width=max(2, int(4 * S)))
+        ini = name.strip()[0]; bb = fi.getbbox(ini)
+        d.text((cx - (bb[0] + bb[2]) / 2, ay - (bb[1] + bb[3]) / 2), ini, font=fi, fill=WHITE + (255,))
+        ny = ay + R + int(110 * S); bb = fn.getbbox(name)
+        d.text((cx - (bb[0] + bb[2]) / 2, ny - (bb[1] + bb[3]) / 2), name, font=fn, fill=WHITE + (255,))
+        blink = 255 if int(t * 2.5) % 2 == 0 else 150
+        tw = sum(fs.getlength(c) for c in sub) + 8 * S * (len(sub) - 1); x = cx - tw / 2
+        for c in sub: d.text((x, ny + int(85 * S)), c, font=fs, fill=RED + (blink,)); x += fs.getlength(c) + 8 * S
+        by = int(H * (0.80 if V else 0.84)); br = int(72 * S)
+        for bx, col, lab, ok in [(cx - int(230 * S), RED, "REFUSER", False), (cx + int(230 * S), WHITE, "RÉPONDRE", True)]:
+            d.ellipse([bx - br, by - br, bx + br, by + br], fill=col + (255,))
+            ic = (10, 10, 11, 255) if ok else WHITE + (255,)
+            # combiné stylisé
+            d.arc([bx - br * 0.45, by - br * 0.45, bx + br * 0.45, by + br * 0.45], 200 if ok else 20, 340 if ok else 160, fill=ic, width=int(12 * S))
+            lw = fb.getlength(lab); d.text((bx - lw / 2, by + br + int(22 * S)), lab, font=fb, fill=(200, 200, 200, 255))
+        # vibration : petit tremblement + entrée en glissant du bas
+        p = ease_out(t / 0.25); dx = int(math.sin(t * 70) * 6 * S) if int(t * 2.5) % 2 == 0 else 0
+        frame = Image.new("RGBA", (W, H), (0, 0, 0, 0)); frame.paste(grain(im, 6, k), (dx, int((1 - p) * H * 0.12)))
+        frame.putalpha(frame.getchannel("A").point(lambda v: int(v * min(1, t / 0.08))))
+        frame.save(f"{fd}/{k:04d}.png")
+    return _mov(fd, fps, out)
+
+
+def glitch(out, W, H, dur, list_txt, t0, fps=30, seed=0, work=None):
+    """Glitch numérique bref : bandes décalées, couches rouge/bleu séparées, lignes de bruit, une image saute."""
+    work = work or out + "_w"
+    frames = base_frames(list_txt, t0, dur, fps, W, H, f"{work}/base")
+    rng = random.Random(seed); fd = f"{work}/out"; _clear(fd)
+    n = len(frames)
+    for k, fr in enumerate(frames):
+        a = np.array(fr).astype(np.int16)
+        amt = math.sin(math.pi * (k + 0.5) / n)          # monte puis redescend
+        sh = int(28 * amt) + 4
+        out_a = a.copy()
+        out_a[..., 0] = np.roll(a[..., 0], sh, axis=1)    # séparation des couches
+        out_a[..., 2] = np.roll(a[..., 2], -sh, axis=1)
+        for _ in range(int(4 + 10 * amt)):                # bandes horizontales décalées
+            y = rng.randrange(0, H - 20); h = rng.randrange(8, int(H * 0.07)); dx = rng.randint(-int(W * 0.18 * amt) - 10, int(W * 0.18 * amt) + 10)
+            out_a[y:y + h] = np.roll(out_a[y:y + h], dx, axis=1)
+        for _ in range(int(2 + 4 * amt)):                 # bandes rouges / blanches pleines
+            y = rng.randrange(0, H - 6); h = rng.randrange(2, 7)
+            out_a[y:y + h] = (225, 30, 38) if rng.random() < 0.6 else (240, 240, 240)
+        if rng.random() < 0.3 * amt: out_a = 255 - out_a   # une image en négatif
+        out_a = np.clip(out_a + np.random.default_rng(k).normal(0, 14 * amt, out_a.shape[:2])[..., None], 0, 255)
+        Image.fromarray(out_a.astype(np.uint8)).save(f"{fd}/{k:04d}.jpg", quality=92)
+    return _mp4(fd, fps, out)
