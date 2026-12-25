@@ -63,3 +63,11 @@ Outils : ffmpeg (avec libass), polices Inter (paquet fonts-inter) et Noto Color 
 - Lister les coupes dans `CUTS = [(rush, début, fin), ...]` (temps source). Le moteur recale les bornes sur le point le plus silencieux à ±70 ms ; ajouter `"x"` quand il n'y a pas de silence (« que bon porter »).
 - `snap()` prolonge la fin d'un segment jusqu'au silence suivant (jusqu'à 0,7 s) : un parasite juste après la fin d'un segment peut donc revenir. Le couper explicitement.
 - Vérifier avec `AUDIO_ONLY=1 python3 render3.py projet SORTIE`, puis retranscrire avec le même prompt : zéro hésitation et aucun mot amputé. Les timestamps de mots de Whisper sont approximatifs : en cas de doute, transcrire de petits extraits et regarder l'énergie par tranches de 50 ms.
+
+## Style validé par Léo (26/12) : TEST_J_karaoke_couleur — point de départ par défaut
+Projet `montage/projects/2026-12-15_intro.py`, sortie `TEST_J_karaoke_couleur` (= `TEST_F_punchy` + `caps="box"`). À reprendre tel quel sur ses prochaines vidéos, sauf demande contraire :
+- couleurs naturelles (pas d'étalonnage sombre) ; sous-titres karaoké en bandeau (Montserrat ExtraBold, mot prononcé en noir sur bandeau blanc, 1-3 mots) ;
+- accroche écrite dès la 1re image (`title`), punch-in alterné à chaque coupe, un changement visuel toutes les 2-3 s ;
+- mots géants rouges derrière la tête sur 2-3 mots forts (`bigword`), compteur sur les chiffres (`counter`), glitch bref en transition, cartes B-roll flottantes SEULEMENT sur le concret, 2-3 emojis ;
+- fin : appel entrant (`call`) sur « téléphone », interface `checklist` sur l'offre, CTA DM qui démarre sur le mot de l'offre (`cta_trig`) + `tail=1.2` s de fin muette ;
+- dérush : aucun « euh/bon/voilà/en fait », aucune répétition (sauf les répétitions qui font la blague) — voir « Dérush des parasites ».
