@@ -64,8 +64,8 @@ Outils : ffmpeg (avec libass), polices Inter (paquet fonts-inter) et Noto Color 
 - `snap()` prolonge la fin d'un segment jusqu'au silence suivant (jusqu'à 0,7 s) : un parasite juste après la fin d'un segment peut donc revenir. Le couper explicitement.
 - Vérifier avec `AUDIO_ONLY=1 python3 render3.py projet SORTIE`, puis retranscrire avec le même prompt : zéro hésitation et aucun mot amputé. Les timestamps de mots de Whisper sont approximatifs : en cas de doute, transcrire de petits extraits et regarder l'énergie par tranches de 50 ms.
 
-## Style validé par Léo (26/12) : TEST_J_karaoke_couleur — point de départ par défaut
-Projet `montage/projects/2026-12-15_intro.py`, sortie `TEST_J_karaoke_couleur` (= `TEST_F_punchy` + `caps="box"`). À reprendre tel quel sur ses prochaines vidéos, sauf demande contraire :
+## Style préféré de Léo pour l'instant (26/12) : TEST_J_karaoke_couleur
+Projet `montage/projects/2026-12-15_intro.py`, sortie `TEST_J_karaoke_couleur` (= `TEST_F_punchy` + `caps="box"`). C'est sa préférence actuelle, pas un style figé : il veut continuer à tester d'autres styles. Proposer J comme base, mais toujours avec 1-2 variantes d'un autre style (F, I, G, H ou une nouvelle référence qu'il envoie) pour qu'il compare :
 - couleurs naturelles (pas d'étalonnage sombre) ; sous-titres karaoké en bandeau (Montserrat ExtraBold, mot prononcé en noir sur bandeau blanc, 1-3 mots) ;
 - accroche écrite dès la 1re image (`title`), punch-in alterné à chaque coupe, un changement visuel toutes les 2-3 s ;
 - mots géants rouges derrière la tête sur 2-3 mots forts (`bigword`), compteur sur les chiffres (`counter`), glitch bref en transition, cartes B-roll flottantes SEULEMENT sur le concret, 2-3 emojis ;
