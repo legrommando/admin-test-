@@ -325,3 +325,22 @@ OUTPUTS["TEST_J_karaoke_couleur"] = dict(OUTPUTS["TEST_F_punchy"], caps="box")
 # fins des tests (26/12) : CTA sur « prestations » + 1,2 s de fin muette pour le lire
 for _k in ("TEST_F_punchy", "TEST_G_sombre", "TEST_H_papier_motion", "TEST_I_epure", "TEST_J_karaoke_couleur"):
     OUTPUTS[_k] = dict(OUTPUTS[_k], cta_trig="prestations", tail=1.2)
+
+
+# J2 (26/12) : J + les 4 améliorations — CTA hors zone Insta, avant/après en fin, accroche « BOOMER » dès la 1re image,
+# B-roll « se filmer » pour relancer le passage calme
+BA_AFTER = f"{SP}/ba_after_J2.mp4"   # copie figée de la J (le rendu en cours ne peut pas servir de source)
+OUTPUTS["TEST_J2_ameliore"] = dict(
+    OUTPUTS["TEST_J_karaoke_couleur"], title=None, tail=2.6,
+    broll=[b for b in BR_COMMON if b[0] in ("observateur", "scroller")] + [("l'eau", 0, 1.4, B("dive", 0, [])),
+           ("filmer", 0, 1.3, B("tripod", 0, [], (0.62, 0.45))), ("influenceuse", 0, 1.3, B("influencer", 0, [], (0.35, 0.3)))],
+    fx=[("estce", 0, 1.8, "bigword", dict(text="BOOMER", color="red")),
+        ("27", 0, 1.5, "counter", dict(**{"from": 0, "to": 27, "label": "ANNÉES"})),
+        ("léo", 0, 0.30, "glitch", {}),
+        ("monteur", 0, 1.1, "bigword", dict(text="MONTEUR", color="red")),
+        ("pourquoi", 0, 0.30, "glitch", {}),
+        ("n'importe", 0, 1.3, "bigword", dict(text="N'IMPORTE\nQUI")),
+        ("téléphone", 0, 0.9, "call", dict(name="NOUVEAU CLIENT")),
+        ("prestations", 0, 1.3, "checklist", dict(title="MES PRESTATIONS", items=["MONTAGE VIDÉO", "SOUS-TITRES", "B-ROLL & MOTION", "MIXAGE AUDIO"], done="DISPO")),
+        ("vendre", 0, 2.6, "beforeafter", dict(before=(SOURCES[3], 10.15), after=(BA_AFTER, 0.25)))],
+    emoji=[("couilles", 0, "💪"), ("chaîne", 0, "🎬"), ("jours", 0, "🔥")])

@@ -206,7 +206,7 @@ def checklist(out, W, H, dur, title, items, done="VALIDÉ", fps=30, work=None):
     n = int(dur * fps); V = H > W
     S = (W / 1080 if V else H / 1080) * 1.3
     ft = fit_font(F_BLACK, title, W * 0.86, int(96 * S)); fi = ImageFont.truetype(F_XB, int(46 * S)); fs = ImageFont.truetype(F_XB, int(30 * S))
-    x0 = int(W * 0.07); x1 = W - x0; y0 = int(H * (0.17 if V else 0.12))
+    x0 = int(W * 0.07); x1 = W - x0; y0 = int(H * (0.13 if V else 0.12))
     rows = len(items); t_bar = 0.45; t_row = min(0.22, (dur - 0.9) / max(1, rows * 2))
     for k in range(n):
         t = k / fps
@@ -347,3 +347,29 @@ def glitch(out, W, H, dur, list_txt, t0, fps=30, seed=0, work=None):
         out_a = np.clip(out_a + np.random.default_rng(k).normal(0, 14 * amt, out_a.shape[:2])[..., None], 0, 255)
         Image.fromarray(out_a.astype(np.uint8)).save(f"{fd}/{k:04d}.jpg", quality=92)
     return _mp4(fd, fps, out)
+
+
+def before_after(out, W, H, dur, before, after, fps=30, work=None):
+    """Écran partagé AVANT (rush brut) / APRÈS (version montée) : les deux moitiés glissent depuis les bords,
+    étiquettes en haut, trait blanc au centre. before / after = (fichier vidéo, début en s)."""
+    work = work or out + "_w"; os.makedirs(work, exist_ok=True)
+    V = H > W; S = W / 1080 if V else H / 1080
+    lab = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lab)
+    d.rectangle([W // 2 - 3, 0, W // 2 + 3, H], fill=WHITE + (255,))
+    f = ImageFont.truetype(F_BLACK, int(64 * S))
+    for txt, cx, bg, fg in [("AVANT", W // 4, (30, 30, 32), WHITE), ("APRÈS", 3 * W // 4, RED, WHITE)]:
+        tw = f.getlength(txt); bb = f.getbbox(txt); y = int(H * 0.13); px, py = int(26 * S), int(16 * S)
+        d.rectangle([cx - tw / 2 - px, y - py, cx + tw / 2 + px, y + (bb[3] - bb[1]) + py], fill=bg + (255,))
+        d.text((cx - tw / 2, y - bb[1]), txt, font=f, fill=fg + (255,))
+    lab.save(f"{work}/labels.png")
+    hw = W // 2; slide = 0.22
+    half = lambda i, src, t0, xoff: (f"[{i}:v]trim=start={t0:.3f}:duration={dur:.3f},setpts=PTS-STARTPTS,fps={fps},"
+                                     f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={hw}:{H}:(iw-{hw})/2+{xoff}:(ih-{H})/2,setsar=1")
+    fc = (half(0, *before, 0) + "[l];" + half(1, *after, 0) + "[r];"
+          f"color=c=black:s={W}x{H}:r={fps}:d={dur:.3f}[bg];"
+          f"[bg][l]overlay=x='-{hw}+{hw}*min(1,t/{slide})*(2-min(1,t/{slide}))':y=0[b1];"
+          f"[b1][r]overlay=x='{W}-{hw}*min(1,t/{slide})*(2-min(1,t/{slide}))':y=0[b2];"
+          f"[b2][2:v]overlay=0:0,format=yuv420p[v]")
+    _run(["ffmpeg", "-v", "error", "-y", "-i", before[0], "-i", after[0], "-loop", "1", "-i", f"{work}/labels.png", "-filter_complex", fc,
+          "-map", "[v]", "-t", f"{dur:.3f}", "-an", "-c:v", "libx264", "-crf", "16", "-preset", "fast", out])
+    return out

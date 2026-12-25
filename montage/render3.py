@@ -359,11 +359,11 @@ def build(P, name, spec):
     tail = spec.get("tail", 0)
     if tail:   # fin muette : Léo reste à l'image le temps de lire l'appel à l'action (son remplacé par l'ambiance)
         n, a, b, gi = segs[-1]; z = 1.0 if gi % 2 == 0 else 1.12; nd = round(tail * FPS) / FPS
-        p = f"{out}/tail_{n}_{b:.2f}_{nd:.2f}_{gi % 2}.mkv"; parts.append(p)
+        p = f"{out}/tail2_{n}_{b:.2f}_{nd:.2f}_{gi % 2}.mkv"; parts.append(p)
         if not os.path.exists(p):
             vf = (f"scale={int(1080 * z)}:{int(1920 * z)}:flags=lanczos,crop=1080:1920:(iw-1080)/2:(ih-1920)/2.6,unsharp=5:5:0.55:3:3:0,"
                   "eq=contrast=1.07:saturation=1.1:gamma=0.97,colortemperature=temperature=5800:mix=0.5,"
-                  f"setpts=(PTS-STARTPTS)/{SPEED},fps={FPS},trim=duration={nd:.6f},setpts=PTS-STARTPTS,format=yuv420p")
+                  f"setpts=(PTS-STARTPTS)/{SPEED},fps={FPS},tpad=stop_mode=clone:stop_duration={nd + 1:.3f},trim=duration={nd:.6f},setpts=PTS-STARTPTS,format=yuv420p")
             run(["ffmpeg", "-v", "error", "-y", "-ss", f"{b:.3f}", "-i", P.SOURCES[n], "-t", f"{nd * SPEED + 0.2:.3f}", "-vf", vf,
                  "-af", f"volume=0,apad,atrim=duration={nd:.6f},asetpts=PTS-STARTPTS",
                  "-ar", "48000", "-ac", "2", "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-c:a", "pcm_s16le", p])
@@ -416,7 +416,7 @@ def build(P, name, spec):
         # la carte doit être DÉJÀ posée quand le mot sort : son pop dure ~0.12 s, on anticipe de 0.22 s
         lead = 0.22 if V or what[0] == "type" else 0.10
         events.append([max(0, st - lead), min(T, st - lead + dur), "card", what])
-    FX_LEAD = {"bigword": 0.06, "echo": 0.04, "streak": 0.60, "counter": 0.12, "checklist": 0.10, "black": 0.05, "chapter": 0.08, "call": 0.10, "glitch": 0.10}
+    FX_LEAD = {"bigword": 0.06, "echo": 0.04, "streak": 0.60, "counter": 0.12, "checklist": 0.10, "black": 0.05, "chapter": 0.08, "call": 0.10, "glitch": 0.10, "beforeafter": -0.45}
     for trig, nth, dur, kind, prm in spec.get("fx", []):
         st = find(trig, nth, anchor=kind not in ("bigword", "echo"))
         if st is None: print("!! introuvable (fx)", trig); continue
@@ -477,6 +477,9 @@ def build(P, name, spec):
             elif fk == "glitch":
                 M.glitch(clip + ".mp4", W, H, d, f"{out}/list.txt", st, FPS, seed=k, work=wk)
                 overlays.append((clip + ".mp4", st, en, 0, 0, False)); audio_fx.append((sfx["glitch"], st, 0.3))
+            elif fk == "beforeafter":
+                M.before_after(clip + ".mp4", W, H, d, tuple(prm["before"]), tuple(prm["after"]), FPS, work=wk)
+                overlays.append((clip + ".mp4", st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st - 0.15, 0.35)); audio_fx.append((sfx["boom"], st + 0.05, 0.3))
             elif fk == "black":
                 overlays.append((M.black(clip + ".png", W, H), st, en, 0, 0, True))
         elif kind == "collage":
@@ -547,7 +550,8 @@ def build(P, name, spec):
            f"Style: Cap,Anton,{big},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,0,0,0,0,100,100,1,0,1,3,4,1,0,0,0,1",
            f"Style: Tag,Anton,{78 if V else 48},&H00FFFFFF,&H00FFFFFF,&H002323E2,&H002323E2,0,0,0,0,100,100,2,0,3,16,0,8,0,0,{150 if V else 50},1",
            "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
-    tagpos = ("{\\an8\\pos(540,1480)}" if spec.get("caps") == "box" else "{\\an8\\pos(540,1290)}") if V else ""   # 9:16 : sur la poitrine, libre (pas sous les cartes B-roll ni l'interface Insta)
+    # bandeau titre / CTA : au-dessus des sous-titres en bandeau, hors de la zone où Insta affiche légende, pseudo et boutons (bas ~25 %)
+    tagpos = ("{\\an2\\pos(540,1215)}" if spec.get("caps") == "box" else "{\\an8\\pos(540,1290)}") if V else ""   # 9:16 : sur la poitrine, libre (pas sous les cartes B-roll ni l'interface Insta)
     if spec.get("title"):
         ass.append(f"Dialogue: 3,{ts(0.05)},{ts(2.6)},Tag,,0,0,0,,{{\\fad(100,250)}}{tagpos}{spec['title']}")
     if spec.get("cta"):
