@@ -344,3 +344,63 @@ OUTPUTS["TEST_J2_ameliore"] = dict(
         ("prestations", 0, 1.3, "checklist", dict(title="MES PRESTATIONS", items=["MONTAGE VIDÉO", "SOUS-TITRES", "B-ROLL & MOTION", "MIXAGE AUDIO"], done="DISPO")),
         ("vendre", 0, 2.6, "beforeafter", dict(before=(SOURCES[3], 10.15), after=(BA_AFTER, 0.25)))],
     emoji=[("couilles", 0, "💪"), ("chaîne", 0, "🎬"), ("jours", 0, "🔥")])
+
+
+# ---------- 28/12 : quatre styles neufs, tirés des références (aucun ne reprend F à J2) ----------
+_END = dict(format="9:16", segments=R_PRES_D, title=None, cta=CTA, cta_trig="prestations", tail=1.2)
+_BRC = lambda *keys: [b for b in BR_COMMON if b[0] in keys]
+
+# K : MÈME (Le Raptor poussé) — couleurs franches, mot clé jaune, tampons qui claquent, emojis, zooms serrés
+OUTPUTS["TEST_K_meme"] = dict(_END, grade="pop", keycol="yellow",
+    broll=_BRC("observateur", "scroller") + [("l'eau", 0, 1.4, B("dive", 0, [])), ("filmer", 0, 1.3, B("tripod", 0, [], (0.62, 0.45))),
+                                            ("influenceuse", 0, 1.3, B("influencer", 0, [], (0.35, 0.3)))],
+    fx=[("boomer", 0, 1.1, "stamp", dict(text="BOOMER", sub="CERTIFIÉ 100 %", color="red", rot=-8)),
+        ("abuse", 0, 0.9, "stamp", dict(text="J'ABUSE", sub="(UN PEU)", color="yellow", rot=6)),
+        ("léo", 0, 1.5, "stamp", dict(text="LÉO, 27 ANS", sub="MONTEUR DEPUIS OCTOBRE", color="white", rot=-4)),
+        ("n'importe", 0, 1.2, "stamp", dict(text="N'IMPORTE QUI", color="yellow", rot=-6)),
+        ("prestations", 0, 1.9, "stamp", dict(text="DISPO", sub="MONTAGE · SOUS-TITRES · MOTION", color="red", rot=-10))],
+    emoji=[("couilles", 0, "💪"), ("monde", 0, "🌍"), ("chaîne", 0, "🎬"), ("jours", 0, "🔥"), ("téléphone", 0, "📱")],
+    zoom=[("cherche", 0, 1.1), ("montrer", 0, 1.3), ("évidemment", 0, 1.0), ("aura", 0, 1.0)])
+
+# L : TYPO PLEIN ÉCRAN (VK Studio) — cartes couleur où les mots tombent, en alternance avec la face cam
+_KC = lambda trig, dur, lines, bg, kicker="": (trig, 0, dur, "kcard", dict(lines=lines, bg=bg, kicker=kicker))
+OUTPUTS["TEST_L_typo"] = dict(_END,
+    broll=[("l'eau", 0, 1.4, B("dive", 0, [])), ("influenceuse", 0, 1.3, B("influencer", 0, [], (0.35, 0.3)))],
+    fx=[_KC("boomer", 1.0, [("UN ÉNORME", "fg", 140), ("BOOMER", "acc", 240)], "yellow"),
+        _KC("27", 1.5, [("27 ANS", "acc", 260), ("À OBSERVER", "fg", 140)], "black"),
+        _KC("scroller", 1.2, [("10 ANS", "fg", 230), ("À SCROLLER", "acc", 170)], "yellow"),
+        _KC("léo", 1.6, [("LÉO", "fg", 320), ("MONTEUR", "acc", 160)], "red", "27 ANS"),
+        _KC("pourquoi", 0.9, [("POURQUOI ?", "fg", 200)], "black"),
+        _KC("n'importe", 1.3, [("N'IMPORTE", "fg", 170), ("QUI", "acc", 340)], "yellow"),
+        _KC("prestations", 2.0, [("MONTAGE", "fg", 170), ("SOUS-TITRES", "fg", 140), ("MOTION", "acc", 190)], "black", "CE QUE JE VENDS")],
+    zoom=[("abuse", 0, 1.3), ("cherche", 0, 1.2), ("montrer", 0, 1.4)])
+
+# M : MARQUEUR — look pellicule chaud, annotations jaunes dessinées à la main sur l'image (flèches, cercles, notes)
+_DD = lambda trig, dur, items: (trig, 0, dur, "doodle", dict(items=items))
+OUTPUTS["TEST_M_marqueur"] = dict(_END, grade="film", keycol="yellow",
+    broll=_BRC("scroller") + [("l'eau", 0, 1.4, B("dive", 0, [])), ("influenceuse", 0, 1.3, B("influencer", 0, [], (0.35, 0.3)))],
+    fx=[_DD("boomer", 1.5, [dict(type="circle", c=(520, 840), r=(250, 370), dur=0.3), dict(type="text", xy=(700, 250), text="LE BOOMER", size=95, rot=-8),
+                            dict(type="arrow", **{"from": (830, 320), "to": (740, 540)}, bend=-50, dur=0.2)]),
+        _DD("27", 1.6, [dict(type="text", xy=(540, 260), text="27 ANS !", size=150, rot=-5), dict(type="underline", **{"from": (300, 360)}, to_x=780, dur=0.2)]),
+        _DD("léo", 1.5, [dict(type="text", xy=(250, 300), text="C'EST MOI", size=90, rot=-8),
+                         dict(type="arrow", **{"from": (270, 380)}, to=(390, 600), bend=60, dur=0.22)]),
+        _DD("monteur", 1.4, [dict(type="text", xy=(540, 240), text="MONTEUR", size=140, rot=-4),
+                             dict(type="text", xy=(600, 380), text="depuis octobre", size=70, rot=-4, dur=0.3)]),
+        _DD("n'importe", 1.6, [dict(type="text", xy=(540, 260), text="N'IMPORTE QUI", size=110, rot=-6),
+                               dict(type="underline", **{"from": (200, 350)}, to_x=880, dur=0.2), dict(type="text", xy=(820, 470), text="(même moi)", size=65, rot=8)]),
+        _DD("prestations", 2.3, [dict(type="text", xy=(540, 150), text="MES PRESTAS", size=105, rot=-3),
+                                 dict(type="text", xy=(450, 260), text="montage", size=72, rot=0, dur=0.2), dict(type="check", at=(690, 250)),
+                                 dict(type="text", xy=(450, 350), text="sous-titres", size=72, rot=0, dur=0.2), dict(type="check", at=(730, 340)),
+                                 dict(type="text", xy=(450, 440), text="motion", size=72, rot=0, dur=0.2), dict(type="check", at=(650, 430))])],
+    zoom=[("abuse", 0, 1.3), ("cherche", 0, 1.2), ("évidemment", 0, 1.0)])
+
+# N : DOCU CINÉ — look pellicule, B-rolls PLEIN CADRE (la voix continue dessous), cartes chapitre, très peu de graphisme
+_BF = lambda trig, dur, name, focus=(0.5, 0.45): (trig, 0, dur, B(name, 0, [], focus))
+OUTPUTS["TEST_N_docu"] = dict(_END, grade="film", broll_full=True,
+    broll=[_BF("observateur", 1.6, "binoculars"), _BF("scroller", 1.6, "scroll"), _BF("l'eau", 1.4, "dive"), _BF("filmer", 1.3, "tripod", (0.62, 0.45)),
+           _BF("n'importe", 1.4, "crowd"), _BF("influenceuse", 1.2, "influencer", (0.35, 0.3))],
+    fx=[("léo", 0, 1.4, "bigword", dict(text="LÉO")),
+        ("pourquoi", 0, 1.1, "chapter", dict(num="01", title="POURQUOI\nJE ME\nLANCE")),
+        ("évidemment", 0, 1.1, "chapter", dict(num="02", title="CE QUI\nT'ATTEND")),
+        ("prestations", 0, 2.0, "checklist", dict(title="MES PRESTATIONS", items=["MONTAGE VIDÉO", "SOUS-TITRES", "B-ROLL & MOTION", "MIXAGE AUDIO"], done="DISPO"))],
+    zoom=[("abuse", 0, 1.3), ("cherche", 0, 1.2)])

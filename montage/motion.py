@@ -373,3 +373,140 @@ def before_after(out, W, H, dur, before, after, fps=30, work=None):
     _run(["ffmpeg", "-v", "error", "-y", "-i", before[0], "-i", after[0], "-loop", "1", "-i", f"{work}/labels.png", "-filter_complex", fc,
           "-map", "[v]", "-t", f"{dur:.3f}", "-an", "-c:v", "libx264", "-crf", "16", "-preset", "fast", out])
     return out
+
+
+# ---------- K : tampon façon mème (Le Raptor) ----------
+def stamp(out, W, H, dur, text, sub="", color="red", rot=-8, cy=None, fps=30, work=None):
+    """Texte tamponné : arrive trop gros et retombe d'un coup (0,1 s) avec un petit tremblement, cadre épais, légèrement penché."""
+    work = work or out + "_w"; fd = f"{work}/f"; _clear(fd)
+    V = H > W; S = W / 1080 if V else H / 1080
+    col = {"red": RED, "yellow": (255, 214, 0), "white": WHITE}[color]
+    f = fit_font(F_BLACK, text, W * 0.78, int(120 * S)); fs = ImageFont.truetype(F_XB, int(40 * S))
+    bb = f.getbbox(text); tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    sw = int(tw + 70 * S); sh = int(th + (90 if sub else 60) * S)
+    card = Image.new("RGBA", (sw + 40, sh + 40), (0, 0, 0, 0)); d = ImageDraw.Draw(card)
+    d.rectangle([20, 20, 20 + sw, 20 + sh], outline=col + (255,), width=int(12 * S))
+    d.text((20 + (sw - tw) / 2 - bb[0], 20 + int(26 * S) - bb[1]), text, font=f, fill=col + (255,))
+    if sub:
+        sl = fs.getlength(sub); d.text((20 + (sw - sl) / 2, 20 + int(30 * S) + th), sub, font=fs, fill=col + (255,))
+    a = np.array(card).astype(np.float32)   # encre irrégulière de tampon
+    n = np.random.default_rng(3).random(a.shape[:2]); a[..., 3] *= np.where(n < 0.08, 0.35, 1.0)
+    card = Image.fromarray(a.astype(np.uint8)).rotate(rot, expand=True, resample=Image.BICUBIC)
+    cy = cy if cy is not None else int(H * (0.25 if V else 0.3))
+    for k in range(int(dur * fps)):
+        t = k / fps
+        s = 1.0 + 0.9 * max(0, 1 - t / 0.09)
+        c2 = card.resize((max(1, int(card.width * s)), max(1, int(card.height * s))), Image.BICUBIC)
+        jx = int(math.sin(t * 90) * 10 * S * max(0, 1 - (t - 0.09) / 0.25)) if t > 0.09 else 0
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        sh_ = Image.new("RGBA", c2.size, (0, 0, 0, 0)); sh_.putalpha(c2.getchannel("A").point(lambda v: int(v * 0.45)))
+        im.alpha_composite(sh_.filter(ImageFilter.GaussianBlur(10)), (W // 2 - c2.width // 2 + jx + 8, cy - c2.height // 2 + 10))
+        im.alpha_composite(c2, (W // 2 - c2.width // 2 + jx, cy - c2.height // 2))
+        if t > dur - 0.12: im.putalpha(im.getchannel("A").point(lambda v, q=(dur - t) / 0.12: int(v * q)))
+        im.save(f"{fd}/{k:04d}.png")
+    return _mov(fd, fps, out)
+
+
+# ---------- M : annotations au marqueur ----------
+F_MARK = f"{HERE}/PermanentMarker-Regular.ttf"
+
+
+def _poly_part(pts, p):
+    """Les p (0..1) premiers pour cent d'une polyligne, pour la dessiner progressivement."""
+    seg = [math.dist(pts[i], pts[i + 1]) for i in range(len(pts) - 1)]; L = sum(seg) * p; outp = [pts[0]]
+    for i, l in enumerate(seg):
+        if L <= 0: break
+        if L >= l: outp.append(pts[i + 1]); L -= l
+        else:
+            q = L / l; outp.append((pts[i][0] + (pts[i + 1][0] - pts[i][0]) * q, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * q)); L = 0
+    return outp
+
+
+def doodle(out, W, H, dur, items, color="yellow", fps=30, work=None):
+    """Annotations qui se dessinent : items = dicts {type: arrow|circle|underline|text|check, ...} en coordonnées 1080x1920."""
+    work = work or out + "_w"; fd = f"{work}/f"; _clear(fd)
+    S = W / 1080
+    col = {"yellow": (255, 222, 40), "white": WHITE, "red": RED}[color]
+    rng = random.Random(7)
+    shapes = []   # (t0, t1, kind, data)
+    t = 0.0
+    for it in items:
+        ty = it["type"]; d0 = it.get("delay", t); dd = it.get("dur", 0.25)
+        if ty == "arrow":
+            (x0, y0), (x1, y1) = it["from"], it["to"]
+            mx, my = (x0 + x1) / 2 + it.get("bend", 60), (y0 + y1) / 2 - it.get("bend", 60) * 0.5
+            pts = [((1 - u) ** 2 * x0 + 2 * (1 - u) * u * mx + u * u * x1, (1 - u) ** 2 * y0 + 2 * (1 - u) * u * my + u * u * y1) for u in np.linspace(0, 1, 30)]
+            ang = math.atan2(pts[-1][1] - pts[-3][1], pts[-1][0] - pts[-3][0]); hl = 46
+            head = [(x1 + hl * math.cos(ang + 2.6), y1 + hl * math.sin(ang + 2.6)), (x1, y1), (x1 + hl * math.cos(ang - 2.6), y1 + hl * math.sin(ang - 2.6))]
+            shapes.append((d0, d0 + dd, "line", pts)); shapes.append((d0 + dd, d0 + dd + 0.08, "line", head)); t = d0 + dd + 0.08
+        elif ty == "circle":
+            cx, cy = it["c"]; rx, ry = it["r"]
+            pts = [(cx + rx * (1 + 0.06 * math.sin(3 * a)) * math.cos(a), cy + ry * math.sin(a)) for a in np.linspace(-2.2, -2.2 + 2 * math.pi * 1.08, 60)]
+            shapes.append((d0, d0 + dd, "line", pts)); t = d0 + dd
+        elif ty == "underline":
+            (x0, y0), x1 = it["from"], it["to_x"]
+            pts = [(x, y0 + 6 * math.sin((x - x0) / 40)) for x in np.linspace(x0, x1, 25)]
+            shapes.append((d0, d0 + dd, "line", pts)); t = d0 + dd
+        elif ty == "check":
+            x, y = it["at"]; pts = [(x, y), (x + 22, y + 28), (x + 70, y - 40)]
+            shapes.append((d0, d0 + 0.12, "line", pts)); t = d0 + 0.12
+        elif ty == "text":
+            shapes.append((d0, d0 + it.get("dur", 0.28), "text", (it["xy"], it["text"], it.get("size", 90), it.get("rot", -6)))); t = d0 + it.get("dur", 0.28)
+    for k in range(int(dur * fps)):
+        tt = k / fps
+        im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        for t0, t1, kind, data in shapes:
+            if tt < t0: continue
+            p = min(1, (tt - t0) / max(0.01, t1 - t0))
+            if kind == "line":
+                pts = [(x * S, y * S) for x, y in _poly_part(data, p)]
+                if len(pts) > 1: d.line(pts, fill=col + (255,), width=int(11 * S), joint="curve")
+            else:
+                (x, y), txt, size, rot = data; n = max(1, int(len(txt) * p))
+                f = ImageFont.truetype(F_MARK, int(size * S)); part = txt[:n]
+                lay = Image.new("RGBA", (int(f.getlength(txt) + 40), int(size * S * 1.6)), (0, 0, 0, 0))
+                ImageDraw.Draw(lay).text((20, 0), part, font=f, fill=col + (255,))
+                lay = lay.rotate(rot, expand=True, resample=Image.BICUBIC)
+                im.alpha_composite(lay, (int(x * S - lay.width / 2), int(y * S - lay.height / 2)))
+        sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); sh.putalpha(im.getchannel("A").filter(ImageFilter.GaussianBlur(5)).point(lambda v: int(v * 0.6)))
+        o = Image.new("RGBA", (W, H), (0, 0, 0, 0)); o.alpha_composite(sh, (4, 6)); o.alpha_composite(im)
+        if tt > dur - 0.15: o.putalpha(o.getchannel("A").point(lambda v, q=(dur - tt) / 0.15: int(v * q)))
+        o.save(f"{fd}/{k:04d}.png")
+    return _mov(fd, fps, out)
+
+
+# ---------- N : carte typo plein écran animée (VK Studio) ----------
+def kcard(out, W, H, dur, lines, bg="yellow", kicker="", fps=30, work=None):
+    """Plein écran couleur : les lignes tombent une à une (rebond), le mot fort en couleur d'accent, léger zoom continu.
+    lines = [(texte, "fg"|"acc", taille)]."""
+    work = work or out + "_w"; fd = f"{work}/f"; _clear(fd)
+    S = W / 1080 if H > W else H / 1080
+    pal = {"yellow": ((255, 214, 0), (14, 14, 14), (225, 30, 38)), "black": ((14, 14, 14), (245, 243, 238), (255, 214, 0)),
+           "red": ((225, 30, 38), (245, 243, 238), (14, 14, 14)), "cream": ((241, 235, 222), (20, 20, 20), (225, 30, 38))}[bg]
+    bgc, fg, acc = pal
+    fonts = [fit_font(F_BLACK, t, W * 0.9, int(sz * S)) for t, _, sz in lines]
+    hs = [f.getbbox(t)[3] - f.getbbox(t)[1] for f, (t, _, _) in zip(fonts, lines)]
+    gap = int(18 * S); total = sum(hs) + gap * (len(lines) - 1); y0 = H * 0.44 - total / 2
+    fk = ImageFont.truetype(F_XB, int(38 * S))
+    def eob(x):
+        x = min(max(x, 0), 1); c1, c3 = 1.7, 2.7; return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2
+    for k in range(int(dur * fps)):
+        t = k / fps
+        im = Image.new("RGB", (W, H), bgc); lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+        if kicker:
+            kw = fk.getlength(kicker); d.text(((W - kw) / 2, y0 - 80 * S), kicker, font=fk, fill=(acc if bg != "red" else fg) + (255,))
+        y = y0
+        for i, ((txt, c, _), f, h) in enumerate(zip(lines, fonts, hs)):
+            ti = t - i * 0.12
+            if ti > 0:
+                p = eob(ti / 0.22); bb = f.getbbox(txt); tw = bb[2] - bb[0]
+                tl = Image.new("RGBA", (int(tw + 20), int(h + 30)), (0, 0, 0, 0))
+                ImageDraw.Draw(tl).text((10 - bb[0], 10 - bb[1]), txt, font=f, fill=(acc if c == "acc" else fg) + (255,))
+                sc = max(0.05, p); tl = tl.resize((max(1, int(tl.width * sc)), max(1, int(tl.height * sc))), Image.BICUBIC)
+                lay.alpha_composite(tl, (int(W / 2 - tl.width / 2), int(y + h / 2 - tl.height / 2)))
+            y += h + gap
+        z = 1 + 0.04 * t / dur
+        lay = lay.resize((int(W * z), int(H * z)), Image.BICUBIC).crop((int(W * (z - 1) / 2), int(H * (z - 1) / 2), int(W * (z - 1) / 2) + W, int(H * (z - 1) / 2) + H))
+        im = im.convert("RGBA"); im.alpha_composite(lay)
+        grain(im, 5, k).convert("RGB").save(f"{fd}/{k:04d}.jpg", quality=92)
+    return _mp4(fd, fps, out)

@@ -24,6 +24,11 @@ VOICE = ("highpass=f=100,lowpass=f=16000,equalizer=f=320:t=q:w=1.0:g=-6.5,equali
          "acompressor=threshold=-32dB:ratio=3:attack=12:release=200:makeup=8,alimiter=limit=0.89:attack=2:release=40")
 DENOISE = "/opt/montage/sh.rnnn"
 GRADE_DARK = "hue=s=0.08,eq=contrast=1.22:brightness=-0.035:gamma=0.94,vignette=PI/4.6,noise=alls=9:allf=t"
+GRADES = {"dark": GRADE_DARK,
+          # « pop » : couleurs franches et nettes façon vlog humoristique
+          "pop": "eq=contrast=1.10:saturation=1.30:gamma=0.97,unsharp=5:5:0.45",
+          # « film » : chaud et doux, noirs relevés, vignette, grain léger (look pellicule)
+          "film": "eq=contrast=1.04:saturation=0.92,colorbalance=rs=0.06:gs=0.01:bs=-0.06:rh=0.04:bh=-0.05,curves=all='0/0.06 0.5/0.52 1/0.95',vignette=PI/4.5,noise=alls=7:allf=t"}
 STOP = set("le la les un une des de du d' à au aux et ou que qu' qui je j' me m' ma mes mon tu te ton ta tes il elle on nous vous ils "
            "ce c' ça se s' sa son ses en y pour par sur dans avec pas ne n' plus est sont va vais être bah ben bon voilà donc "
            "si l' mais comme aussi peu".split())
@@ -416,7 +421,7 @@ def build(P, name, spec):
         # la carte doit être DÉJÀ posée quand le mot sort : son pop dure ~0.12 s, on anticipe de 0.22 s
         lead = 0.22 if V or what[0] == "type" else 0.10
         events.append([max(0, st - lead), min(T, st - lead + dur), "card", what])
-    FX_LEAD = {"bigword": 0.06, "echo": 0.04, "streak": 0.60, "counter": 0.12, "checklist": 0.10, "black": 0.05, "chapter": 0.08, "call": 0.10, "glitch": 0.10, "beforeafter": -0.45}
+    FX_LEAD = {"bigword": 0.06, "echo": 0.04, "streak": 0.60, "counter": 0.12, "checklist": 0.10, "black": 0.05, "chapter": 0.08, "call": 0.10, "glitch": 0.10, "beforeafter": -0.45, "stamp": 0.02, "doodle": 0.05, "kcard": 0.10}
     for trig, nth, dur, kind, prm in spec.get("fx", []):
         st = find(trig, nth, anchor=kind not in ("bigword", "echo"))
         if st is None: print("!! introuvable (fx)", trig); continue
@@ -449,7 +454,7 @@ def build(P, name, spec):
         d = en - st
         if kind == "fx":
             import motion as M
-            M.GRADE = GRADE_DARK if spec.get("grade") == "dark" else "null"
+            M.GRADE = GRADES.get(spec.get("grade"), "null")
             fk, prm = data; clip = f"{out}/fx_{k}"; wk = f"{out}/fx_{k}_w"
             if fk == "bigword":
                 M.bigword(clip + ".mp4", W, H, d, prm["text"], f"{out}/list.txt", st, FPS, prm.get("behind", True), color=prm.get("color", "white"), seed=k, work=wk)
@@ -477,6 +482,15 @@ def build(P, name, spec):
             elif fk == "glitch":
                 M.glitch(clip + ".mp4", W, H, d, f"{out}/list.txt", st, FPS, seed=k, work=wk)
                 overlays.append((clip + ".mp4", st, en, 0, 0, False)); audio_fx.append((sfx["glitch"], st, 0.3))
+            elif fk == "stamp":
+                M.stamp(clip + ".mov", W, H, d, prm["text"], prm.get("sub", ""), prm.get("color", "red"), prm.get("rot", -8), prm.get("cy"), FPS, work=wk)
+                overlays.append((clip + ".mov", st, en, 0, 0, False)); audio_fx.append((sfx["boom"], st, 0.55))
+            elif fk == "doodle":
+                M.doodle(clip + ".mov", W, H, d, prm["items"], prm.get("color", "yellow"), FPS, work=wk)
+                overlays.append((clip + ".mov", st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st, 0.18))
+            elif fk == "kcard":
+                M.kcard(clip + ".mp4", W, H, d, prm["lines"], prm.get("bg", "yellow"), prm.get("kicker", ""), FPS, work=wk)
+                overlays.append((clip + ".mp4", st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st - 0.2, 0.3)); audio_fx.append((sfx["boom"], st + 0.05, 0.4))
             elif fk == "beforeafter":
                 M.before_after(clip + ".mp4", W, H, d, tuple(prm["before"]), tuple(prm["after"]), FPS, work=wk)
                 overlays.append((clip + ".mp4", st, en, 0, 0, False)); audio_fx.append((sfx["whoosh"], st - 0.15, 0.35)); audio_fx.append((sfx["boom"], st + 0.05, 0.3))
@@ -499,7 +513,7 @@ def build(P, name, spec):
             if data[0] == "vid":
                 run(["ffmpeg", "-v", "error", "-y", "-ss", "0.5", "-i", data[1], "-t", f"{d:.3f}", "-vf",
                      f"scale={int(W * 1.08)}:{int(H * 1.08)}:force_original_aspect_ratio=increase,crop={int(W * 1.08)}:{int(H * 1.08)}:(iw-{int(W * 1.08)})*{(data[2] if len(data) > 2 else (0.5, 0.4))[0]}:(ih-{int(H * 1.08)})*{(data[2] if len(data) > 2 else (0.5, 0.4))[1]},"
-                     f"zoompan=z='1+0.06*on/{max(2, int(d * FPS))}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={W}x{H}:fps={FPS}" + (f",{GRADE_DARK}" if spec.get("grade") == "dark" else "") + ",format=yuv420p",
+                     f"zoompan=z='1+0.06*on/{max(2, int(d * FPS))}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={W}x{H}:fps={FPS}" + (f",{GRADES[spec['grade']]}" if spec.get("grade") in GRADES else "") + ",format=yuv420p",
                      "-an", "-c:v", "libx264", "-crf", "16", "-preset", "fast", clip])
             else:
                 nfr = max(2, int(d * FPS))
@@ -534,6 +548,7 @@ def build(P, name, spec):
         overlays.append((mov, st, en, x - C // 2, y - C // 2, False)); audio_fx.append((sfx["pop"], st, 0.35))
 
     # 3. sous-titres (Anton, mot à mot)
+    KC = {"yellow": "&H00D6FF&", "red": "&H2323E2&"}[spec.get("keycol", "red")]
     pages = []; g = []
     for w in allw:
         if g and (w[4] != g[-1][4] or w[0] - g[-1][1] > 0.6): pages.append(g); g = []
@@ -607,9 +622,9 @@ def build(P, name, spec):
             def tok(i, glow=False):
                 vis = i <= j; isk = i in keyi
                 if glow:
-                    if isk and vis: return f"{{\\1a&HFF&\\3a&H30&\\4a&HFF&\\bord14\\blur16\\3c&H2323E2&}}{words[i]}"
+                    if isk and vis: return f"{{\\1a&HFF&\\3a&H30&\\4a&HFF&\\bord14\\blur16\\3c{KC}}}{words[i]}"
                     return f"{{\\alpha&HFF&}}{words[i]}"
-                col = "&H2323E2&" if isk else "&HFFFFFF&"
+                col = KC if isk else "&HFFFFFF&"
                 if paper: col = "&H2D28C8&" if isk else "&H171A1D&"   # sur le papier crème : encre noire, mot clé rouge, sans contour
                 return f"{{\\alpha&H{'00' if vis else 'FF'}&\\c{col}}}{words[i]}"
             for glow in (False, True):
@@ -680,7 +695,7 @@ def build(P, name, spec):
     # 5. vidéo finale
     ins = ["-f", "concat", "-safe", "0", "-i", f"{out}/list.txt"]; fc = []
     if V:
-        fc.append(f"[0:v]{GRADE_DARK}[b0]" if spec.get("grade") == "dark" else "[0:v]null[b0]")
+        fc.append(f"[0:v]{GRADES.get(spec.get('grade'), 'null')}[b0]")
     else:
         fc.append("[0:v]split[a][b];[a]scale=1920:3414,crop=1920:1080,gblur=sigma=40,eq=brightness=-0.12:saturation=0.8[bg];"
                   "[b]crop=1080:1350:0:(ih-1350)*0.3,scale=864:1080[fg];[bg][fg]overlay=(W-w)/2:0[b0]")
