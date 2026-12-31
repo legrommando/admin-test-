@@ -404,3 +404,10 @@ OUTPUTS["TEST_N_docu"] = dict(_END, grade="film", broll_full=True,
         ("évidemment", 0, 1.1, "chapter", dict(num="02", title="CE QUI\nT'ATTEND")),
         ("prestations", 0, 2.0, "checklist", dict(title="MES PRESTATIONS", items=["MONTAGE VIDÉO", "SOUS-TITRES", "B-ROLL & MOTION", "MIXAGE AUDIO"], done="DISPO"))],
     zoom=[("abuse", 0, 1.3), ("cherche", 0, 1.2)])
+
+
+# ---------- studio (page Claude) : chaque demande envoyée depuis la page devient TEST_<version>_S<n> ----------
+import sys as _sys
+_sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "studio"))
+import apply as _studio
+STUDIO = _studio.build(OUTPUTS, B, f"{SP}/v3")

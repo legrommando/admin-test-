@@ -71,3 +71,14 @@ Projet `montage/projects/2026-12-15_intro.py`, sortie `TEST_J_karaoke_couleur` (
 - mots géants rouges derrière la tête sur 2-3 mots forts (`bigword`), compteur sur les chiffres (`counter`), glitch bref en transition, cartes B-roll flottantes SEULEMENT sur le concret, 2-3 emojis ;
 - fin : appel entrant (`call`) sur « téléphone », interface `checklist` sur l'offre, CTA DM qui démarre sur le mot de l'offre (`cta_trig`) + `tail=1.2` s de fin muette ;
 - dérush : aucun « euh/bon/voilà/en fait », aucune répétition (sauf les répétitions qui font la blague) — voir « Dérush des parasites ».
+
+## Studio (page Claude « Studio de montage », slug d8c97bef-a972-4133-b784-bc372f2fd310)
+
+Léo voit et modifie les versions dans une page à timeline (lecteur + pistes coupes / sous-titres / B-roll / effets / emojis / zooms / CTA).
+Quand il dit « studio » (ou qu'il a envoyé une demande) :
+1. `db_list` collection `requests` sur la page ; ne garder que `status == "en attente"`.
+2. Écrire ces demandes dans `studio/requests.json` (liste de {id, version, changes, note}) : le projet en tire `TEST_<version>_S<n>` (`studio/apply.py`).
+   La note libre se traite à la main dans le projet.
+3. Rendre chaque `TEST_..._S<n>`, contrôler (planche contact), puis l'ajouter à `VERSIONS` dans `studio/build.py` et lancer `python3 studio/build.py`.
+4. Republier les fichiers du dossier `studio/` sur la page (publish_files, mêmes chemins), puis `db_write` merge sur la demande : `status: "fait"`, `reply: "<ce qui a été fait>"`.
+Le moteur écrit `timeline.json` à chaque rendu ; `TIMELINE_ONLY=1` s'arrête après (rapide, sert à vérifier une demande).

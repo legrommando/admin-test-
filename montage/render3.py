@@ -302,7 +302,7 @@ def build(P, name, spec):
     # 1. segments (calage + accélération)
     # coupes de parasites (« euh », « bah », « bon »…) : intervalles source retirés, bornes recalées sur le plus silencieux (±70 ms)
     CUTS = {}
-    for n_, ca, cb, *fl in getattr(P, "CUTS", []):
+    for n_, ca, cb, *fl in list(getattr(P, "CUTS", [])) + [tuple(c) for c in spec.get("cuts", [])]:   # + coupes demandées dans le studio
         e = snapper.energy(n_)
         def q(t, e=e):
             i0, i1 = max(0, int((t - 0.07) * 100)), min(len(e), int((t + 0.07) * 100) + 1)
@@ -446,6 +446,30 @@ def build(P, name, spec):
         if st is None: print("!! introuvable (zoom)", trig); continue
         zooms.append((max(0, st - 0.05), min(T, st - 0.05 + dur)))
     zooms = [z for z in zooms if not any(e[2] in ("full", "collage", "fx") and e[0] < z[1] and z[0] < e[1] for e in events)]
+
+    # timeline lisible par le studio (page Claude) : ce que le moteur a réellement posé, et où
+    def _lab(x):
+        if isinstance(x, (list, tuple)): return " ".join(_lab(y) for y in x if isinstance(y, (str, list, tuple)))
+        return x if isinstance(x, str) else ""
+    tl = dict(name=os.path.basename(out), duration=round(T, 3), speed=SPEED,
+              segments=[dict(src=n, a=round(a, 3), b=round(b, 3), t0=round(x0, 3), t1=round(x1, 3)) for (n, a, b, _g), (x0, x1) in zip(segs, seg_bounds)],
+              words=[[round(w[0], 3), round(w[1], 3), w[2]] for w in allw], items=[])
+    for track, lst in (("broll", spec.get("broll", [])), ("fx", spec.get("fx", [])), ("emoji", spec.get("emoji", [])), ("zoom", spec.get("zoom", [])), ("full", spec.get("full", [])), ("collage", spec.get("collage", []))):
+        for idx, it in enumerate(lst):
+            trig, nth = it[0], it[1]
+            st = find(trig, nth, anchor=track in ("broll", "collage") or (track == "fx" and it[3] not in ("bigword", "echo")))
+            if track == "emoji": kind, dur, prm, label = "emoji", 1.3, {"char": it[2]}, it[2]
+            elif track == "fx": kind, dur, prm = it[3], it[2], it[4]; label = prm.get("text") or prm.get("title") or prm.get("name") or _lab([l[0] for l in prm.get("lines", [])]) or kind
+            elif track == "broll": dur = it[2]; w = it[3]; kind = w[0]; prm = {"media": os.path.basename(w[1]) if w[0] in ("vid", "img") else ""}; label = prm["media"] or _lab(w[2]) or "carte"
+            elif track == "zoom": kind, dur, prm, label = "zoom", it[2], {}, "zoom"
+            else: kind, dur, prm, label = track, it[2], {}, track
+            tl["items"].append(dict(track=track, idx=idx, kind=kind, trig=trig, nth=nth, dur=dur, label=str(label).replace("\n", " "),
+                                    start=None if st is None else round(st, 3), params=json.loads(json.dumps(prm, default=str))))
+    if spec.get("cta"):
+        c0 = find(spec["cta_trig"], 0) if spec.get("cta_trig") else None
+        tl["items"].append(dict(track="cta", idx=0, kind="cta", trig=spec.get("cta_trig", ""), nth=0, dur=None, label=spec["cta"], start=round((c0 - 0.1) if c0 is not None else max(0, T - 2.6), 3), params={}))
+    json.dump(tl, open(f"{out}/timeline.json", "w"), ensure_ascii=False)
+    if os.environ.get("TIMELINE_ONLY"): print("timeline:", f"{out}/timeline.json"); return
 
     overlays = []  # (path, start, end, x, y, still)
     audio_fx = []  # (path, start, vol)

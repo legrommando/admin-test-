@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio de montage</title>
+<meta name="claude:search" content="Un simili logiciel de montage vidéo en ligne : lecteur vertical 9:16, timeline à pistes (coupes, sous-titres mot à mot, B-rolls, effets, emojis, zooms, appel à l'action) synchronisée avec la lecture. On choisit une version, on clique un élément pour le modifier, le déplacer ou le supprimer, on en ajoute sur un mot, puis on envoie la liste des changements pour un nouveau rendu. Interface sombre façon Premiere ou CapCut.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0f11;--pan:#17181c;--pan2:#1f2126;--line:#2b2e35;--ink:#ecedef;--dim:#9a9ea8;--red:#e3262f;
+--broll:#2bb3a3;--fx:#e3262f;--emoji:#f2c230;--zoom:#4b8df0;--cta:#f07a2b;--word:#3a3d45}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer;min-height:40px}
+button:hover{border-color:#4a4e58}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--zoom);outline-offset:1px}
+button.pri{background:var(--red);border-color:var(--red);font-weight:600}
+button.ghost{background:none}
+select,input,textarea{background:#101114;border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px;width:100%}
+label{display:block;font-size:13px;color:var(--dim);margin:12px 0 5px}
+header{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:800;letter-spacing:-.01em}
+header h1 b{color:var(--red)}
+header .proj{color:var(--dim);font-size:14px}
+#tabs{display:flex;gap:6px;overflow-x:auto;padding:10px 18px;border-bottom:1px solid var(--line)}
+#tabs button{flex:none;white-space:nowrap}
+#tabs button[aria-pressed=true]{background:var(--ink);color:#111;border-color:var(--ink);font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,330px) minmax(0,1fr);gap:18px;padding:18px}
+.player{width:min(330px,100%)}
+video{width:100%;aspect-ratio:9/16;background:#000;border-radius:12px;display:block}
+.ctrl{display:flex;align-items:center;gap:10px;margin-top:10px}
+.ctrl .tc{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px}
+.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-content:start}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:15px;margin:0 0 4px;font-weight:600}
+.card .sub{color:var(--dim);font-size:14px;margin:0}
+.desc{color:var(--dim);font-size:14px;margin:6px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--pan2)}
+#changes li,#sent li{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+#changes ul,#sent ul{list-style:none;margin:10px 0 0;padding:0}
+#changes li span,#sent li span{flex:1}
+#changes li button{min-height:32px;padding:4px 10px;font-size:13px}
+.empty{color:var(--dim);font-size:14px;margin:10px 0 0}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;margin-top:6px}
+.lib button{padding:0;overflow:hidden;min-height:0;display:block;text-align:left;font-size:11px}
+.lib img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.lib span{display:block;padding:3px 6px;color:var(--dim)}
+.lib button[aria-pressed=true]{border-color:var(--broll);outline:2px solid var(--broll)}
+/* timeline */
+.tl{margin:0 18px 18px;background:var(--pan);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tlbar{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tlbar input[type=range]{width:160px;padding:0}
+.tlbar .hint{color:var(--dim);font-size:13px}
+.tlwrap{display:grid;grid-template-columns:96px minmax(0,1fr)}
+.heads div{height:var(--h,34px);display:flex;align-items:center;padding:0 12px;font-size:12px;font-weight:600;color:var(--dim);border-bottom:1px solid var(--line)}
+.heads div:first-child{height:24px}
+.scroll{overflow-x:auto;position:relative}
+#lanes{position:relative}
+.ruler{height:24px;position:relative;border-bottom:1px solid var(--line)}
+.ruler i{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);font-size:10px;color:var(--dim);padding:5px 0 0 3px;font-style:normal}
+.lane{position:relative;height:var(--h,34px);border-bottom:1px solid var(--line)}
+.lane.video{--h:64px;background-repeat:no-repeat;background-size:auto 100%}
+.seg{position:absolute;top:0;bottom:0;border-left:2px solid #000c;font-size:10px;color:#fff;padding:2px 4px;text-shadow:0 1px 2px #000}
+.blk{position:absolute;top:4px;bottom:4px;border-radius:5px;font-size:11px;font-weight:600;padding:0 6px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;cursor:pointer;border:1px solid #0006;color:#0d0d0d}
+.blk.word{background:var(--word);color:#d8dae0;font-weight:500;top:6px;bottom:6px;padding:0 3px}
+.blk.word.cut{background:repeating-linear-gradient(45deg,#552,#552 4px,#333 4px,#333 8px);text-decoration:line-through}
+.blk.on{outline:2px solid #fff;z-index:2}
+.blk.mod{border:2px dashed #fff}
+.blk.new{border:2px dashed #fff;opacity:.85}
+.blk.gone{opacity:.25;text-decoration:line-through}
+.broll .blk{background:var(--broll)}.fx .blk{background:var(--fx);color:#fff}.emoji .blk{background:var(--emoji)}
+.zoom .blk{background:var(--zoom);color:#fff}.cta .blk{background:var(--cta)}
+#ph{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;z-index:5;box-shadow:0 0 0 1px #0008}
+#ph::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top-color:#fff}
+details{margin-top:12px}summary{cursor:pointer;color:var(--dim);font-size:14px}
+.mono{font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--dim);margin-top:8px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.player{margin:0 auto}.side{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><h1>Studio <b>·</b> montage</h1><span class="proj" id="proj">Chargement des versions…</span></header>
+<nav id="tabs" aria-label="Versions"></nav>
+<main>
+  <section class="player">
+    <video id="vid" playsinline preload="auto"></video>
+    <div class="ctrl"><button id="play" class="pri" aria-label="Lecture">▶︎ Lecture</button><span class="tc mono" id="tc">0:00.0 / 0:00.0</span></div>
+    <p class="desc" id="vdesc"></p>
+  </section>
+  <section class="side">
+    <div class="card" id="insp"><h2>Inspecteur</h2><p class="sub">Clique un élément de la timeline pour le modifier, ou un mot des sous-titres pour ajouter quelque chose à cet endroit.</p></div>
+    <div>
+      <div class="card" id="changes"><h2>Modifications en attente</h2><p class="sub" id="chsub">Rien pour l'instant.</p><ul></ul>
+        <label for="note">Un mot pour Claude (facultatif)</label>
+        <textarea id="note" rows="3" placeholder="Ex. : le tampon BOOMER arrive trop tard, et je veux plus de zooms à la fin"></textarea>
+        <div class="row"><button class="pri" id="send">Envoyer à Claude</button><button class="ghost" id="copy">Copier la liste</button></div>
+        <p class="note" id="sendmsg"></p>
+      </div>
+      <div class="card" id="sent" style="margin-top:18px"><h2>Demandes envoyées</h2><p class="empty" id="sentempty">Aucune demande pour l'instant.</p><ul></ul></div>
+      <div class="card" style="margin-top:18px"><h2>Ce que Claude a fait</h2>
+        <p class="desc" id="jsum"></p>
+        <details><summary id="cutsum">Dérush</summary><ul id="cuts" style="padding-left:18px;font-size:13px;color:var(--dim)"></ul></details>
+      </div>
+    </div>
+  </section>
+</main>
+<section class="tl" aria-label="Timeline">
+  <div class="tlbar"><strong>Timeline</strong><label for="zoom" style="margin:0">Zoom</label><input type="range" id="zoom" min="20" max="220" value="60"><span class="hint">Espace : lecture · ← → : ±0,5 s · clic sur la règle : se déplacer</span></div>
+  <div class="tlwrap">
+    <div class="heads"><div></div><div style="--h:64px">Image</div><div>Sous-titres</div><div>B-roll</div><div>Effets</div><div>Emojis</div><div>Zooms</div><div>CTA</div></div>
+    <div class="scroll" id="sc"><div id="lanes"></div></div>
+  </div>
+</section>
+<script>
+{
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = t => { t = Math.max(0, t || 0); const m = Math.floor(t / 60); return m + ":" + (t - m * 60).toFixed(1).padStart(4, "0"); };
+const TRACKS = ["broll", "fx", "emoji", "zoom", "cta"];
+const FXK = {bigword:"Mot géant", echo:"Écho", counter:"Compteur", checklist:"Checklist", chapter:"Chapitre", call:"Appel entrant", glitch:"Glitch",
+  streak:"Trait de lumière", black:"Noir", beforeafter:"Avant / après", stamp:"Tampon", doodle:"Marqueur", kcard:"Carte typo", vid:"Vidéo", img:"Image", type:"Carte texte", emoji:"Emoji", zoom:"Zoom", cta:"Appel à l'action"};
+const ADD = [["broll","vid","B-roll"],["fx","bigword","Mot géant"],["fx","stamp","Tampon"],["fx","kcard","Carte typo"],["fx","glitch","Glitch"],["emoji","emoji","Emoji"],["zoom","zoom","Zoom"]];
+const DEF = {vid:{dur:1.4,params:{media:"tripod"}}, bigword:{dur:1.1,params:{text:"MOT"}}, stamp:{dur:1.0,params:{text:"TAMPON",sub:"",color:"red"}},
+  kcard:{dur:1.2,params:{text:"TEXTE",bg:"yellow"}}, glitch:{dur:0.3,params:{}}, emoji:{dur:1.3,params:{char:"🔥"}}, zoom:{dur:1.2,params:{}}};
+let IDX = null, V = null, TL = null, pps = 60, sel = null;
+let state = {ver: null, pending: {}, note: ""};   // pending[ver] = [changes]
+const vid = $("vid");
+
+const norm = w => String(w).toLowerCase().replace(/[^\p{L}\p{N}_']/gu, "");
+const hits = (w, trig) => { const n = norm(w); return n === trig || (trig.length > 3 && (n.endsWith(trig) || n.startsWith(trig))); };
+const trigOf = i => { const trig = norm(TL.words[i][2]); let nth = 0; for (let j = 0; j < i; j++) if (hits(TL.words[j][2], trig)) nth++; return {trig, nth}; };
+const wordAt = (trig, nth) => { let k = 0; for (let i = 0; i < TL.words.length; i++) if (hits(TL.words[i][2], trig)) { if (k === nth) return i; k++; } return -1; };
+const pend = () => (state.pending[state.ver] ||= []);
+const save = () => { try { localStorage.setItem("studio_state", JSON.stringify(state)); } catch (e) {} };
+
+function view() {   // items + pending changes = what the timeline shows
+  const its = TL.items.map((it, i) => ({...it, key: "o" + i}));
+  for (const c of pend()) {
+    if (c.op === "add") its.push({...c, key: c.id, isNew: true});
+    else { const it = its.find(x => x.track === c.track && x.idx === c.idx && !x.isNew); if (!it) continue;
+      if (c.op === "delete") it.gone = true; else { Object.assign(it, {trig: c.trig, nth: c.nth, dur: c.dur, params: c.params, start: c.start, label: c.label}); it.mod = true; } }
+  }
+  return its;
+}
+const cutWords = () => new Set(pend().filter(c => c.op === "cut").map(c => c.word));
+
+function draw() {
+  const T = TL.duration, W = Math.ceil(T * pps) + 40; const L = $("lanes"); L.style.width = W + "px";
+  let h = '<div class="ruler" id="ruler">';
+  const step = pps > 110 ? 0.5 : pps > 45 ? 1 : 2;
+  for (let t = 0; t <= T; t += step) h += `<i style="left:${t * pps}px">${Number.isInteger(t) ? fmt(t).replace(/\.0$/, "") : ""}</i>`;
+  h += `</div><div class="lane video" style="background-image:url('media/${esc(V.id)}_strip.jpg');background-size:${40 * pps}px 64px">`;
+  TL.segments.forEach(s => h += `<div class="seg" style="left:${s.t0 * pps}px" title="${esc(s.file)} ${s.a}–${s.b} s">${esc(s.file.replace(/\.\w+$/, ""))}</div>`);
+  h += '</div><div class="lane words">';
+  const cw = cutWords();
+  TL.words.forEach((w, i) => h += `<div class="blk word${cw.has(i) ? " cut" : ""}${sel === "w" + i ? " on" : ""}" data-w="${i}" style="left:${w[0] * pps}px;width:${Math.max(6, (w[1] - w[0]) * pps - 1)}px" title="${esc(w[2])}">${pps > 50 ? esc(w[2]) : ""}</div>`);
+  h += "</div>";
+  const its = view();
+  for (const tr of TRACKS) {
+    h += `<div class="lane ${tr}">`;
+    for (const it of its.filter(x => x.track === tr && x.start != null)) {
+      const d = it.track === "cta" ? T - it.start : (it.track === "emoji" ? 1.3 : it.dur || 1);
+      const cls = ["blk", it.isNew ? "new" : "", it.mod ? "mod" : "", it.gone ? "gone" : "", sel === it.key ? "on" : ""].join(" ");
+      const lab = it.track === "emoji" ? it.params.char : (FXK[it.kind] && it.track === "fx" ? FXK[it.kind] + " · " : "") + (it.label || "");
+      h += `<div class="${cls}" data-k="${esc(it.key)}" style="left:${it.start * pps}px;width:${Math.max(14, d * pps - 2)}px" title="${esc(lab)}">${esc(lab)}</div>`;
+    }
+    h += "</div>";
+  }
+  h += '<div id="ph"></div>'; L.innerHTML = h; tick();
+}
+
+function tick() { const ph = $("ph"); if (ph) ph.style.left = (vid.currentTime * pps) + "px"; $("tc").textContent = fmt(vid.currentTime) + " / " + fmt(TL ? TL.duration : 0); }
+function loop() { tick(); if (!vid.paused) { const sc = $("sc"), x = vid.currentTime * pps; if (x > sc.scrollLeft + sc.clientWidth - 60 || x < sc.scrollLeft) sc.scrollLeft = x - 60; requestAnimationFrame(loop); } }
+
+function wordOpts(cur) {
+  return TL.words.map((w, i) => `<option value="${i}"${i === cur ? " selected" : ""}>${fmt(w[0])} · ${esc(w[2])}</option>`).join("");
+}
+function paramFields(kind, p) {
+  let h = "";
+  if (kind === "vid" || kind === "img") {
+    const cur = (p.media || "").replace(/\.\w+$/, "");
+    h += `<label>Image B-roll</label><div class="lib">${IDX.broll.map(n => `<button type="button" data-m="${esc(n)}" aria-pressed="${n === cur}"><img src="media/lib/${esc(n)}.jpg" alt=""><span>${esc(n)}</span></button>`).join("")}</div><input type="hidden" id="p_media" value="${esc(cur)}">`;
+  }
+  for (const [k, v] of Object.entries(p)) {
+    if (k === "media") continue;
+    if (typeof v === "string") h += `<label for="p_${esc(k)}">${esc({text:"Texte",sub:"Sous-texte",title:"Titre",name:"Nom",label:"Libellé",color:"Couleur",bg:"Fond",char:"Emoji",done:"Statut"}[k] || k)}</label><input id="p_${esc(k)}" data-p="${esc(k)}" value="${esc(v)}">`;
+  }
+  if (kind === "kcard" && !("text" in p)) h += `<p class="note">Les lignes de cette carte se modifient dans un mot pour Claude.</p>`;
+  return h;
+}
+function readParams(base) {
+  const p = JSON.parse(JSON.stringify(base || {}));
+  document.querySelectorAll("#insp [data-p]").forEach(e => p[e.dataset.p] = e.value);
+  const m = $("p_media"); if (m) p.media = m.value;
+  return p;
+}
+function bindLib() {
+  document.querySelectorAll("#insp .lib button").forEach(b => b.onclick = () => {
+    document.querySelectorAll("#insp .lib button").forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); $("p_media").value = b.dataset.m; });
+}
+
+function inspectItem(key) {
+  const it = view().find(x => x.key === key); if (!it) return;
+  sel = key; draw();
+  const wi = it.start != null ? (wordAt(it.trig, it.nth) >= 0 ? wordAt(it.trig, it.nth) : 0) : 0;
+  const ro = it.track === "cta";
+  $("insp").innerHTML = `<h2>${esc(FXK[it.kind] || it.kind)} <span class="chip">${esc(it.track)}</span>${it.isNew ? ' <span class="chip">nouveau</span>' : ""}${it.mod ? ' <span class="chip">modifié</span>' : ""}</h2>
+    <p class="sub">${it.start != null ? "Arrive à " + fmt(it.start) : "Pas placé (mot introuvable)"}${it.label ? " · " + esc(it.label) : ""}</p>
+    ${ro ? '<p class="note">Le bandeau final reste affiché jusqu\'à la fin. Pour le changer, écris-le dans le mot pour Claude.</p>' : `
+    <label for="i_w">Arrive sur le mot</label><select id="i_w">${wordOpts(wi)}</select>
+    ${it.track !== "emoji" ? `<label for="i_d">Durée (s)</label><input id="i_d" type="number" step="0.1" min="0.2" max="6" value="${it.dur ?? 1}">` : ""}
+    ${paramFields(it.kind, it.params || {})}
+    <div class="row"><button class="pri" id="i_ok">Appliquer</button><button id="i_go">Voir</button><button class="ghost" id="i_del">${it.gone ? "Restaurer" : "Supprimer"}</button></div>`}`;
+  bindLib();
+  if (ro) return;
+  $("i_go").onclick = () => { vid.currentTime = Math.max(0, (it.start ?? 0) - 0.4); vid.play(); };
+  $("i_del").onclick = () => {
+    const P = pend();
+    if (it.isNew) state.pending[state.ver] = P.filter(c => c.id !== it.key);
+    else if (it.gone) state.pending[state.ver] = P.filter(c => !(c.op === "delete" && c.track === it.track && c.idx === it.idx));
+    else { state.pending[state.ver] = P.filter(c => !(c.track === it.track && c.idx === it.idx && !c.id)); pend().push({op: "delete", track: it.track, idx: it.idx, kind: it.kind, label: it.label, at: it.start}); }
+    sel = null; commit(); idle();
+  };
+  $("i_ok").onclick = () => {
+    const i = +$("i_w").value, {trig, nth} = trigOf(i), dur = $("i_d") ? +$("i_d").value : it.dur, params = readParams(it.params);
+    const label = params.text || params.title || params.name || (params.media ? params.media : "") || it.label;
+    const c = {trig, nth, dur, params, start: TL.words[i][0], label, word: TL.words[i][2]};
+    if (it.isNew) Object.assign(pend().find(x => x.id === it.key), c);
+    else { state.pending[state.ver] = pend().filter(x => !(x.op === "edit" && x.track === it.track && x.idx === it.idx)); pend().push({op: "edit", track: it.track, idx: it.idx, kind: it.kind, ...c}); }
+    commit(); inspectItem(key);
+  };
+}
+
+function inspectWord(i) {
+  sel = "w" + i; draw();
+  const w = TL.words[i], cut = cutWords().has(i);
+  $("insp").innerHTML = `<h2>« ${esc(w[2])} »</h2><p class="sub">${fmt(w[0])} → ${fmt(w[1])}</p>
+    <label>Ajouter sur ce mot</label><div class="row" style="margin-top:4px">${ADD.map(([tr, k, n], j) => `<button data-a="${j}">${esc(n)}</button>`).join("")}</div>
+    <label>Dérush</label><div class="row" style="margin-top:4px"><button id="w_cut">${cut ? "Garder ce mot" : "Couper ce mot (parasite, répétition)"}</button><button id="w_go">Écouter</button></div>`;
+  document.querySelectorAll("#insp [data-a]").forEach(b => b.onclick = () => {
+    const [tr, k] = ADD[+b.dataset.a], {trig, nth} = trigOf(i), d = DEF[k];
+    const id = "n" + Date.now().toString(36);
+    pend().push({op: "add", id, track: tr, kind: k, trig, nth, dur: d.dur, params: JSON.parse(JSON.stringify(d.params)), start: w[0], label: d.params.text || d.params.media || d.params.char || FXK[k], word: w[2]});
+    commit(); inspectItem(id);
+  });
+  $("w_cut").onclick = () => {
+    if (cut) state.pending[state.ver] = pend().filter(c => !(c.op === "cut" && c.word === i));
+    else pend().push({op: "cut", word: i, text: w[2], at: w[0]});
+    commit(); inspectWord(i);
+  };
+  $("w_go").onclick = () => { vid.currentTime = Math.max(0, w[0] - 0.8); vid.play(); setTimeout(() => vid.pause(), (w[1] - w[0] + 1.3) * 1000); };
+}
+
+function idle() { $("insp").innerHTML = `<h2>Inspecteur</h2><p class="sub">Clique un élément de la timeline pour le modifier, ou un mot des sous-titres pour ajouter quelque chose à cet endroit.</p>`; draw(); }
+
+function describe(c) {
+  const at = c.start ?? c.at; const t = at != null ? fmt(at) + " · " : "";
+  if (c.op === "cut") return `${t}couper le mot « ${c.text} »`;
+  if (c.op === "delete") return `${t}supprimer ${FXK[c.kind] || c.kind} « ${c.label || ""} »`;
+  const what = `${FXK[c.kind] || c.kind}${c.label ? " « " + c.label + " »" : ""}`;
+  return `${t}${c.op === "add" ? "ajouter" : "modifier"} ${what} sur « ${c.word} », ${c.dur} s`;
+}
+function renderChanges() {
+  const P = pend(); const ul = document.querySelector("#changes ul");
+  $("chsub").textContent = P.length ? P.length + " changement" + (P.length > 1 ? "s" : "") + " sur " + V.title : "Rien pour l'instant.";
+  ul.innerHTML = P.map((c, i) => `<li><span>${esc(describe(c))}</span><button data-u="${i}">Annuler</button></li>`).join("");
+  ul.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { P.splice(+b.dataset.u, 1); sel = null; commit(); idle(); });
+}
+function commit() { save(); renderChanges(); draw(); }
+
+function payload() { return {version: V.id, title: V.title, note: $("note").value.trim(), changes: pend().map(c => ({...c, text: describe(c)}))}; }
+$("copy").onclick = async () => {
+  const p = payload(); const txt = `Studio · ${p.title}\n` + p.changes.map(c => "- " + c.text).join("\n") + (p.note ? "\nNote : " + p.note : "");
+  try { await navigator.clipboard.writeText(txt); $("sendmsg").textContent = "Liste copiée : colle-la dans la conversation."; } catch (e) { $("sendmsg").textContent = "Copie refusée par le navigateur."; }
+};
+
+let db = null;
+$("send").onclick = async () => {
+  const p = payload();
+  if (!p.changes.length && !p.note) { $("sendmsg").textContent = "Ajoute au moins un changement ou un mot."; return; }
+  if (!db) { $("sendmsg").textContent = "Envoi indisponible ici : utilise « Copier la liste » et colle-la dans la conversation."; return; }
+  const id = "r" + Date.now().toString(36);
+  try {
+    $("send").disabled = true;
+    await db.collection("requests").doc(id).set({...p, at: Date.now(), status: "en attente"});
+    state.pending[state.ver] = []; $("note").value = ""; state.note = ""; commit();
+    $("sendmsg").textContent = "Envoyé. Dis-moi « studio » dans la conversation et je lance le rendu.";
+  } catch (e) { $("sendmsg").textContent = "L'envoi a échoué : utilise « Copier la liste »."; }
+  finally { $("send").disabled = false; }
+};
+function showSent(docs) {
+  const ul = document.querySelector("#sent ul"); $("sentempty").hidden = !!docs.length;
+  ul.innerHTML = docs.map(d => { const r = d.data(); return `<li><span><strong>${esc(r.title)}</strong> · ${esc((r.changes || []).length)} changement(s)${r.note ? " · « " + esc(r.note) + " »" : ""}<br><small style="color:var(--dim)">${esc(new Date(r.at).toLocaleString("fr-FR", {dateStyle: "short", timeStyle: "short"}))}${r.reply ? " · " + esc(r.reply) : ""}</small></span><span class="chip" style="flex:none">${esc(r.status || "")}</span></li>`; }).join("");
+}
+
+function selectVersion(id) {
+  V = IDX.versions.find(v => v.id === id) || IDX.versions[0]; state.ver = V.id; save();
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === V.id));
+  $("vdesc").textContent = V.desc; sel = null;
+  fetch("data/" + V.id + ".json").then(r => r.json()).then(t => {
+    TL = t; const was = vid.currentTime; vid.src = "media/" + V.id + ".mp4"; vid.currentTime = was || 0;
+    $("jsum").textContent = `${V.desc} Montage : ${t.segments.length} morceaux de rushs accélérés ×${t.speed}, ${t.words.length} mots sous-titrés, ${t.items.filter(i => i.start != null).length} habillages posés sur des mots précis.`;
+    idle(); renderChanges();
+  });
+}
+
+$("play").onclick = () => vid.paused ? vid.play() : vid.pause();
+vid.onplay = () => { $("play").textContent = "❚❚ Pause"; loop(); };
+vid.onpause = () => { $("play").textContent = "▶︎ Lecture"; tick(); };
+vid.ontimeupdate = tick; vid.onseeked = tick;
+$("zoom").oninput = e => { pps = +e.target.value; draw(); };
+$("note").oninput = e => { state.note = e.target.value; save(); };
+$("lanes").addEventListener("click", e => {
+  const b = e.target.closest(".blk");
+  if (b?.dataset.w) { vid.currentTime = TL.words[+b.dataset.w][0]; inspectWord(+b.dataset.w); return; }
+  if (b?.dataset.k) { inspectItem(b.dataset.k); return; }
+  const r = $("lanes").getBoundingClientRect(); vid.currentTime = Math.min(TL.duration, Math.max(0, (e.clientX - r.left) / pps)); tick();
+});
+addEventListener("keydown", e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  if (e.code === "Space") { e.preventDefault(); $("play").click(); }
+  if (e.key === "ArrowRight") vid.currentTime += 0.5; if (e.key === "ArrowLeft") vid.currentTime -= 0.5;
+});
+
+function start(d) {
+  try { const s = JSON.parse(localStorage.getItem("studio_state") || "null"); if (s) state = {...state, ...s}; } catch (e) {}
+  if (d && d.pending) state = {...state, ...d};
+  $("note").value = state.note || "";
+  fetch("data/index.json").then(r => r.json()).then(ix => {
+    IDX = ix; $("proj").textContent = ix.project;
+    $("tabs").innerHTML = ix.versions.map(v => `<button data-v="${esc(v.id)}" aria-pressed="false">${esc(v.title)}</button>`).join("");
+    $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => selectVersion(b.dataset.v));
+    $("cutsum").textContent = `Dérush : ${ix.cuts.length} parasites coupés (« euh », « bon », « bah », répétitions)`;
+    $("cuts").innerHTML = ix.cuts.map(c => `<li>${esc(c.file)} · ${esc(c.a.toFixed(2))} → ${esc(c.b.toFixed(2))} s</li>`).join("");
+    selectVersion(state.ver);
+  }).catch(() => { $("proj").textContent = "Impossible de charger les versions."; });
+}
+const h = self.claude?.hot;
+h?.snapshot?.(() => state);
+h?.ready ? h.ready(start) : start(self.claude?.hot?.data ?? {});
+(async () => {
+  try { db = await self.claude?.use?.("db"); } catch (e) { db = null; }
+  if (!db) return;
+  try { db.collection("requests").orderBy("at", "desc").limit(15).onSnapshot(s => showSent(s.docs), () => {}); } catch (e) {}
+})();
+}
+</script>
+</body>
+</html>
