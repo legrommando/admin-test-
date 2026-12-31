@@ -1,0 +1,172 @@
+{
+ "versions": [
+  {
+   "id": "J2_ameliore",
+   "title": "J2 · Karaoké amélioré",
+   "desc": "La J (ta préférée) + CTA hors zone Insta, BOOMER dès la 1re image, B-roll « se filmer », avant/après en fin.",
+   "duration": 35.933,
+   "updated": 1798238507
+  },
+  {
+   "id": "K_meme",
+   "title": "K · Mème",
+   "desc": "Le Raptor poussé : couleurs franches, mot clé jaune, tampons qui claquent, 5 emojis, zooms serrés.",
+   "duration": 34.533,
+   "updated": 1798488012
+  },
+  {
+   "id": "L_typo",
+   "title": "L · Typo plein écran",
+   "desc": "VK Studio : 7 cartes couleur plein écran où les mots tombent, en alternance avec la face cam.",
+   "duration": 34.533,
+   "updated": 1798488739
+  },
+  {
+   "id": "M_marqueur",
+   "title": "M · Marqueur",
+   "desc": "Look pellicule chaud, annotations jaunes dessinées à la main : cercle, flèches, notes, liste qui se coche.",
+   "duration": 34.533,
+   "updated": 1798488895
+  },
+  {
+   "id": "N_docu",
+   "title": "N · Docu ciné",
+   "desc": "Look pellicule, B-rolls plein cadre sous ta voix, cartes chapitre, écran « mes prestations ».",
+   "duration": 34.533,
+   "updated": 1798488577
+  },
+  {
+   "id": "J_karaoke_couleur",
+   "title": "J · Karaoké couleur",
+   "desc": "La référence que tu as validée : sous-titres karaoké en bandeau, mots géants derrière toi, glitch, appel entrant.",
+   "duration": 34.533,
+   "updated": 1798148531
+  }
+ ],
+ "broll": [
+  "binoculars",
+  "boomer",
+  "brain",
+  "calendar",
+  "camera",
+  "crowd",
+  "dive",
+  "editing",
+  "editor",
+  "handshake",
+  "influencer",
+  "phone",
+  "podcast",
+  "scroll",
+  "selfie",
+  "tripod"
+ ],
+ "cuts": [
+  {
+   "file": "IMG_4543",
+   "a": 5.55,
+   "b": 6.5
+  },
+  {
+   "file": "IMG_4543",
+   "a": 7.58,
+   "b": 8.52
+  },
+  {
+   "file": "IMG_4543",
+   "a": 10.56,
+   "b": 11.18
+  },
+  {
+   "file": "IMG_4543",
+   "a": 14.1,
+   "b": 14.38
+  },
+  {
+   "file": "IMG_4543",
+   "a": 25.6,
+   "b": 26.12
+  },
+  {
+   "file": "IMG_4543",
+   "a": 27.24,
+   "b": 27.45
+  },
+  {
+   "file": "IMG_4543",
+   "a": 29.0,
+   "b": 29.58
+  },
+  {
+   "file": "IMG_4543",
+   "a": 30.98,
+   "b": 32.64
+  },
+  {
+   "file": "IMG_4543",
+   "a": 34.0,
+   "b": 34.78
+  },
+  {
+   "file": "IMG_4543",
+   "a": 38.25,
+   "b": 39.25
+  },
+  {
+   "file": "IMG_4543",
+   "a": 42.28,
+   "b": 43.02
+  },
+  {
+   "file": "IMG_4544",
+   "a": 38.02,
+   "b": 38.5
+  },
+  {
+   "file": "IMG_4549",
+   "a": 2.96,
+   "b": 3.4
+  },
+  {
+   "file": "IMG_4549",
+   "a": 4.52,
+   "b": 5.04
+  },
+  {
+   "file": "IMG_4549",
+   "a": 5.66,
+   "b": 5.9
+  },
+  {
+   "file": "IMG_4549",
+   "a": 9.14,
+   "b": 11.0
+  },
+  {
+   "file": "IMG_4545",
+   "a": 8.31,
+   "b": 8.84
+  },
+  {
+   "file": "IMG_4549",
+   "a": 8.56,
+   "b": 8.77
+  },
+  {
+   "file": "IMG_4549",
+   "a": 32.8,
+   "b": 34.38
+  },
+  {
+   "file": "IMG_4549",
+   "a": 27.9,
+   "b": 28.72
+  },
+  {
+   "file": "IMG_4549",
+   "a": 35.45,
+   "b": 36.3
+  }
+ ],
+ "project": "Intro · « À 27 ans, je me lance »"
+}
